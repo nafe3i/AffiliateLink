@@ -1,11 +1,13 @@
 package com.affiliatelink.profile.entity;
 
 
-import com.affiliatelink.profile.entity.Profile;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.PrimaryKeyJoinColumn;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 @Entity
 @Table(name = "profile_advertisers")
@@ -21,11 +23,12 @@ public class Advertiser extends Profile {
     @Column(name = "website", nullable = false, length = 255)
     private String website;
 
-    protected Advertiser() {
+    protected Advertiser(@NotBlank(message = "Email is required") @Email(message = "Email must be valid") @Size(max = 255, message = "Email must not exceed 255 characters") String email, String passwordHash) {
     }
 
-    public Advertiser(String email, String companyName, String sector, String website) {
-        super(email);
+    public Advertiser(String email, String passwordHash,
+                      String companyName, String sector, String website) {
+        super(email, passwordHash);
         if (companyName == null || companyName.isBlank()) {
             throw new IllegalArgumentException("companyName is required");
         }

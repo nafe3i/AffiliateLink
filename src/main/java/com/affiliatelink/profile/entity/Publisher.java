@@ -29,13 +29,14 @@ public class Publisher extends Profile {
 
     public Publisher(
             String email,
+            String passwordHash,
             String firstName,
             String lastName,
             Niche niche,
             String bio,
             String country
     ) {
-        super(email);
+        super(email,passwordHash);
 
         if (firstName == null || firstName.isBlank()) {
             throw new IllegalArgumentException("First name is required");

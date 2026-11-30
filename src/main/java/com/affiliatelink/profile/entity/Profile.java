@@ -1,6 +1,7 @@
 package com.affiliatelink.profile.entity;
 
 import com.affiliatelink.common.exception.profil.EmailRequiredException;
+import com.affiliatelink.common.exception.profil.PasswordRequiredException;
 import com.affiliatelink.common.exception.profil.StatusCompteExcetion;
 import com.affiliatelink.profile.entity.enums.ProfileStatus;
 import jakarta.persistence.*;
@@ -19,6 +20,9 @@ public abstract class Profile {
     @Column(nullable = false, unique = true, length = 255)
     private String email;
 
+    @Column(name = "password_hash", nullable = false, length = 255)
+    private String passwordHash;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ProfileStatus status = ProfileStatus.PENDING;
@@ -31,12 +35,16 @@ public abstract class Profile {
     }
 
 
-    protected Profile(String email) {
+    protected Profile(String email, String passwordHash) {
         if (email == null || email.isBlank()) {
             throw new EmailRequiredException("Email is required");
         }
+        if (passwordHash == null || passwordHash.isEmpty()) {
+            throw new PasswordRequiredException("Password is required");
+        }
 
         this.email = email;
+        this.passwordHash = passwordHash;
     }
 
     public Long getId() {
@@ -75,7 +83,6 @@ public abstract class Profile {
 
         status = ProfileStatus.SUSPENDED;
     }
-
 
 
 }

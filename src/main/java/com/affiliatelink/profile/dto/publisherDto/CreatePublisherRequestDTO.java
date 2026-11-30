@@ -13,6 +13,9 @@ public record CreatePublisherRequestDTO(
         @Email(message = "Email must be valid")
         @Size(max = 255, message = "Email must not exceed 255 characters")
         String email,
+        @NotBlank(message = "Password is required")
+        @Size(min = 8, message = "Password must contain at least 8 characters")
+        String password,
 
         @NotBlank(message = "First name is required")
         @Size(max = 100, message = "First name must not exceed 100 characters")

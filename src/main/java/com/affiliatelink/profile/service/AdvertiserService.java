@@ -13,6 +13,7 @@ import com.affiliatelink.profile.entity.enums.ProfileStatus;
 import com.affiliatelink.profile.mapper.AdvertiserMapper;
 import com.affiliatelink.profile.repository.AdvertiserRepository;
 import com.affiliatelink.profile.repository.ProfileRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,15 +33,18 @@ public class AdvertiserService implements ProfileApi {
     private final AdvertiserRepository advertiserRepository;
     private final ProfileRepository profileRepository;
     private final AdvertiserMapper advertiserMapper;
+    private final PasswordEncoder passwordEncoder;
 
     public AdvertiserService(
             AdvertiserRepository advertiserRepository,
             ProfileRepository profileRepository,
-            AdvertiserMapper advertiserMapper
+            AdvertiserMapper advertiserMapper,
+            PasswordEncoder passwordEncoder
     ) {
         this.advertiserRepository = advertiserRepository;
         this.profileRepository = profileRepository;
         this.advertiserMapper = advertiserMapper;
+        this.passwordEncoder = passwordEncoder;
     }
 
     // =====================================
@@ -60,8 +64,11 @@ public class AdvertiserService implements ProfileApi {
             );
         }
 
+        String passwordHash = passwordEncoder.encode(request.password());
+
         Advertiser advertiser = new Advertiser(
                 request.email(),
+                passwordHash,
                 request.companyName(),
                 request.sector(),
                 request.website()

@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 
@@ -29,15 +30,17 @@ public class PublisherService {
     private final PublisherRepository publisherRepository;
     private final ProfileRepository profileRepository;
     private final PublisherMapper publisherMapper;
+    private final PasswordEncoder passwordEncoder;
 
     public PublisherService(
             PublisherRepository publisherRepository,
             ProfileRepository profileRepository,
-            PublisherMapper publisherMapper
+            PublisherMapper publisherMapper, PasswordEncoder passwordEncoder
     ) {
         this.publisherRepository = publisherRepository;
         this.profileRepository = profileRepository;
         this.publisherMapper = publisherMapper;
+        this.passwordEncoder = passwordEncoder;
     }
 
     // =====================================
@@ -57,12 +60,14 @@ public class PublisherService {
                     "Email already exists."
             );
         }
+        String passwordHash = passwordEncoder.encode(dtoRequest.password());
 
         // 2. Creer l'entite avec ses regles metier
         Publisher publisher = new Publisher(
                 dtoRequest.email(),
                 dtoRequest.firstName(),
                 dtoRequest.lastName(),
+                passwordHash,
                 dtoRequest.niche(),
                 dtoRequest.bio(),
                 dtoRequest.country()
