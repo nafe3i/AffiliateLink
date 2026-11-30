@@ -1,5 +1,6 @@
 package com.affiliatelink.offre.repository;
 
+import com.affiliatelink.offre.dto.CampagneStats;
 import com.affiliatelink.offre.entity.Campagne;
 import com.affiliatelink.offre.entity.Offre;
 import com.affiliatelink.offre.entity.enums.CampagneStatus;
@@ -53,4 +54,8 @@ public interface CampagneRepository
 
     List<Campagne> findByOffre_IdOrderByIdDesc(Long offreId);
 
+    @Query("""
+            select new com.affiliatelink.offre.dto.CampagneStats(c.name,c.status,c.offre.title) from Campagne c where c.offre.advertiserId=:advertiserId
+            """)
+    List<CampagneStats> findCampagneByStatuss(@Param("advertiserId") Long advertiserId);
 }

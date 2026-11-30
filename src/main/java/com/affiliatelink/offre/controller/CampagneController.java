@@ -1,8 +1,10 @@
 package com.affiliatelink.offre.controller;
 
 import com.affiliatelink.offre.dto.CampagneResponse;
+import com.affiliatelink.offre.dto.CampagneStats;
 import com.affiliatelink.offre.dto.CreateCampagneRequest;
 import com.affiliatelink.offre.dto.UpdateCampagneStatusRequest;
+import com.affiliatelink.offre.entity.Campagne;
 import com.affiliatelink.offre.entity.enums.CampagneStatus;
 import com.affiliatelink.offre.service.CampagneService;
 
@@ -11,11 +13,13 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 @RestController
 public class CampagneController {
 
@@ -66,4 +70,10 @@ public class CampagneController {
                 campagneService.listerCampagnes(status, pageable)
         );
     }
+
+
+//    @GetMapping("/api/campaigns")
+//    public ResponseEntity<List<CampagneStats>> getCampgness(@RequestParam("advertiserId")Long advertiserId){
+//
+//    }
 }

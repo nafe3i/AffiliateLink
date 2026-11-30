@@ -3,7 +3,6 @@ package com.affiliatelink.offre.service;
 import com.affiliatelink.common.domain.Niche;
 import com.affiliatelink.common.exception.offre.CampagneNotFoundException;
 import com.affiliatelink.common.exception.offre.CampagneNotValidateException;
-import com.affiliatelink.common.exception.offre.CampagneStatusConflictException;
 import com.affiliatelink.offre.entity.Campagne;
 import com.affiliatelink.offre.entity.Offre;
 import com.affiliatelink.offre.entity.enums.CampagneStatus;
