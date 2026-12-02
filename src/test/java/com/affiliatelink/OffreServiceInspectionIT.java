@@ -12,10 +12,18 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 
+import com.affiliatelink.support.PostgresContainer;
+import org.springframework.test.context.ActiveProfiles;
+
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Inspection du bean OffreService dans le conteneur Spring (singleton, constructeur).
+ * Renommé en *IT car il démarre Spring et une base (Testcontainers).
+ */
 @SpringBootTest
-class OffreServiceInspectionTest {
+@ActiveProfiles("test")
+class OffreServiceInspectionIT implements PostgresContainer {
 
     @Autowired
     private ApplicationContext context;
