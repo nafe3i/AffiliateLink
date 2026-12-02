@@ -152,4 +152,100 @@ class OffreServiceTest {
     static Stream<String> invalidSortFields() {
         return Stream.of("niche", "advertiserId", "unexpectedProperty");
     }
+
+    // =====================================================================
+    // Tests ajoutés pour le brief 4 : recherche, consultation, modification.
+    // =====================================================================
+
+    @Test
+    void getAllOffresShouldDelegateToSpecificationAndMapEachOffer() {
+        // Given
+        PageRequest pageable = PageRequest.of(0, 5, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Offre offre = new Offre(1L, "Offre Java", null, "https://example.com", Niche.TECH);
+        when(offreRepository.findAll(
+                org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<Offre>>any(),
+                eq(pageable)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(offre), pageable, 1));
+        OffreResponse dto = new OffreResponse(1L, 1L, "Offre Java", null, "https://example.com",
+                Niche.TECH, null, List.of());
+        when(offreMapping.toResponse(offre)).thenReturn(dto);
+
+        // When
+        var result = offreService.getAllOffres(Niche.TECH, 1L, "java", "java", pageable);
+
+        // Then
+        org.assertj.core.api.Assertions.assertThat(result.getContent()).containsExactly(dto);
+        org.assertj.core.api.Assertions.assertThat(result.getTotalElements()).isEqualTo(1);
+    }
+
+    @Test
+    void getOffreShouldThrowWhenOfferDoesNotExist() {
+        // Given
+        when(offreRepository.findById(99L)).thenReturn(Optional.empty());
+
+        // When / Then
+        assertThrows(com.affiliatelink.common.exception.offre.OffreNotFoundException.class,
+                () -> offreService.getOffre(99L));
+        verifyNoInteractions(offreMapping);
+    }
+
+    @Test
+    void consulterOffreAvecCampagnesShouldReturnOfferWithItsCampaigns() {
+        // Given
+        Offre offre = new Offre(1L, "Offre Java", null, "https://example.com", Niche.TECH);
+        when(offreRepository.findById(9L)).thenReturn(Optional.of(offre));
+        when(campagneRepository.findByOffre_IdOrderByIdDesc(9L)).thenReturn(List.of());
+        when(campagneMapper.toResponses(List.of())).thenReturn(List.of());
+        var expected = new com.affiliatelink.offre.dto.OffreDetailResponse(9L, 1L, "Offre Java", null,
+                "https://example.com", Niche.TECH, null, List.of(), List.of());
+        when(offreMapping.toDetailResponse(offre, List.of())).thenReturn(expected);
+
+        // When / Then
+        assertEquals(expected, offreService.consulterOffreAvecCampagnes(9L));
+    }
+
+    @Test
+    void modifierOffreShouldUpdateFieldsAndReplaceTagsWithNormalizedSharedTags() {
+        // Given : l'offre a le tag "java", la modification demande "SPRING" et " Docker "
+        Offre offre = new Offre(1L, "Ancien titre", null, "https://old.example.com", Niche.TECH);
+        offre.ajouterTag(new Tag("java"));
+        when(offreRepository.findById(9L)).thenReturn(Optional.of(offre));
+        Tag existingSpring = new Tag("spring");
+        when(tagRepository.findByName("spring")).thenReturn(Optional.of(existingSpring));
+        when(tagRepository.findByName("docker")).thenReturn(Optional.empty());
+        when(tagRepository.save(any(Tag.class))).thenAnswer(inv -> inv.getArgument(0));
+        var request = new com.affiliatelink.offre.dto.UpdateOffreRequest(
+                "Nouveau titre", "desc", "https://new.example.com", Niche.GAMING,
+                List.of("SPRING", " Docker "));
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            // When
+            offreService.modifierOffre(9L, request);
+
+            // Then
+            assertEquals("Nouveau titre", offre.getTitle());
+            assertEquals(Niche.GAMING, offre.getNiche());
+            assertEquals(Set.of("spring", "docker"),
+                    offre.getTags().stream().map(Tag::getName)
+                            .collect(java.util.stream.Collectors.toSet()));
+            assertTrue(offre.getTags().contains(existingSpring), "le tag existant est réutilisé");
+            verify(tagRepository, times(1)).save(any(Tag.class));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void modifierOffreShouldThrowWhenOfferDoesNotExist() {
+        // Given
+        when(offreRepository.findById(99L)).thenReturn(Optional.empty());
+        var request = new com.affiliatelink.offre.dto.UpdateOffreRequest(
+                "Titre", null, "https://example.com", Niche.TECH, List.of());
+
+        // When / Then
+        assertThrows(com.affiliatelink.common.exception.offre.OffreNotFoundException.class,
+                () -> offreService.modifierOffre(99L, request));
+        verifyNoInteractions(tagRepository);
+    }
 }
