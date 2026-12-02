@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
@@ -26,6 +27,14 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * Traduit les exceptions en réponses HTTP au format ProblemDetail (RFC 9457,
+ * Content-Type application/problem+json).
+ *
+ * Chaque réponse contient : status, title, detail, instance
+ * et la propriété "error" (code métier stable, ex. EMAIL_ALREADY_EXISTS).
+ * Les erreurs de validation ajoutent la propriété "fields".
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -37,7 +46,7 @@ public class GlobalExceptionHandler {
     // =====================================
 
     @ExceptionHandler(EmailAlreadyExistsException.class)
-    public ResponseEntity<Map<String, String>> handleEmailAlreadyExists(
+    public ResponseEntity<ProblemDetail> handleEmailAlreadyExists(
             EmailAlreadyExistsException exception
     ) {
         return rejected(
@@ -48,7 +57,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(ProfileNotFoudException.class)
-    public ResponseEntity<Map<String, String>> handleProfileNotFound(
+    public ResponseEntity<ProblemDetail> handleProfileNotFound(
             ProfileNotFoudException exception
     ) {
         return rejected(
@@ -59,7 +68,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(EmailRequiredException.class)
-    public ResponseEntity<Map<String, String>> handleEmailRequired(
+    public ResponseEntity<ProblemDetail> handleEmailRequired(
             EmailRequiredException exception
     ) {
         return rejected(
@@ -70,7 +79,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(StatusCompteExcetion.class)
-    public ResponseEntity<Map<String, String>> handleProfileStatus(
+    public ResponseEntity<ProblemDetail> handleProfileStatus(
             StatusCompteExcetion exception
     ) {
         return rejected(
@@ -85,7 +94,7 @@ public class GlobalExceptionHandler {
     // =====================================
 
     @ExceptionHandler(OffreNotFoundException.class)
-    public ResponseEntity<Map<String, String>> handleOffreNotFound(
+    public ResponseEntity<ProblemDetail> handleOffreNotFound(
             OffreNotFoundException exception
     ) {
         return rejected(
@@ -96,7 +105,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(OffreNotValideException.class)
-    public ResponseEntity<Map<String, String>> handleOffreValidation(
+    public ResponseEntity<ProblemDetail> handleOffreValidation(
             OffreNotValideException exception
     ) {
         return rejected(
@@ -107,7 +116,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(TagInvalideException.class)
-    public ResponseEntity<Map<String, String>> handleTagValidation(
+    public ResponseEntity<ProblemDetail> handleTagValidation(
             TagInvalideException exception
     ) {
         return rejected(
@@ -118,7 +127,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(StatusNotActiveException.class)
-    public ResponseEntity<Map<String, String>> handleStatusNotActive(
+    public ResponseEntity<ProblemDetail> handleStatusNotActive(
             StatusNotActiveException exception
     ) {
         return rejected(
@@ -133,7 +142,7 @@ public class GlobalExceptionHandler {
     // =====================================
 
     @ExceptionHandler(CampagneNotValidateException.class)
-    public ResponseEntity<Map<String, String>> handleCampagneValidation(
+    public ResponseEntity<ProblemDetail> handleCampagneValidation(
             CampagneNotValidateException exception
     ) {
         return rejected(
@@ -144,7 +153,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(CampagneNotFoundException.class)
-    public ResponseEntity<Map<String, String>> handleCampagneNotFound(
+    public ResponseEntity<ProblemDetail> handleCampagneNotFound(
             CampagneNotFoundException exception
     ) {
         return rejected(
@@ -155,7 +164,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(CampagneStatusConflictException.class)
-    public ResponseEntity<Map<String, String>> handleCampagneStatusConflict(
+    public ResponseEntity<ProblemDetail> handleCampagneStatusConflict(
             CampagneStatusConflictException exception
     ) {
         return rejected(
@@ -170,7 +179,7 @@ public class GlobalExceptionHandler {
     // =====================================
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, Object>> handleDtoValidation(
+    public ResponseEntity<ProblemDetail> handleDtoValidation(
             MethodArgumentNotValidException exception
     ) {
 
@@ -192,17 +201,16 @@ public class GlobalExceptionHandler {
                 errors.keySet()
         );
 
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("error", "VALIDATION_ERROR");
-        body.put(
-                "message",
-                "Les données de la requête sont invalides"
+        ProblemDetail problem = problem(
+                "VALIDATION_ERROR",
+                "Les données de la requête sont invalides",
+                HttpStatus.BAD_REQUEST
         );
-        body.put("fields", errors);
+        problem.setProperty("fields", errors);
 
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
-                .body(body);
+                .body(problem);
     }
 
     // =====================================
@@ -210,7 +218,7 @@ public class GlobalExceptionHandler {
     // =====================================
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<Map<String, String>> handleInvalidJson(
+    public ResponseEntity<ProblemDetail> handleInvalidJson(
             HttpMessageNotReadableException exception
     ) {
         return rejected(
@@ -225,7 +233,7 @@ public class GlobalExceptionHandler {
     // =====================================
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<Map<String, String>> handleTypeMismatch(
+    public ResponseEntity<ProblemDetail> handleTypeMismatch(
             MethodArgumentTypeMismatchException exception
     ) {
         return rejected(
@@ -237,7 +245,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
-    public ResponseEntity<Map<String, String>> handleMissingParameter(
+    public ResponseEntity<ProblemDetail> handleMissingParameter(
             MissingServletRequestParameterException exception
     ) {
         return rejected(
@@ -253,7 +261,7 @@ public class GlobalExceptionHandler {
     // =====================================
 
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<Map<String, String>> handleResponseStatus(
+    public ResponseEntity<ProblemDetail> handleResponseStatus(
             ResponseStatusException exception
     ) {
 
@@ -291,7 +299,7 @@ public class GlobalExceptionHandler {
     // =====================================
 
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<Map<String, String>> handleDataIntegrity(
+    public ResponseEntity<ProblemDetail> handleDataIntegrity(
             DataIntegrityViolationException exception
     ) {
 
@@ -307,7 +315,7 @@ public class GlobalExceptionHandler {
     // =====================================
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, String>> handleUnexpected(
+    public ResponseEntity<ProblemDetail> handleUnexpected(
             Exception exception
     ) {
 
@@ -373,7 +381,7 @@ public class GlobalExceptionHandler {
     // REPONSE POUR LES REFUS METIER
     // =====================================
 
-    private ResponseEntity<Map<String, String>> rejected(
+    private ResponseEntity<ProblemDetail> rejected(
             String error,
             String message,
             HttpStatus status
@@ -392,21 +400,40 @@ public class GlobalExceptionHandler {
     // CONSTRUCTION DE LA REPONSE HTTP
     // =====================================
 
-    private ResponseEntity<Map<String, String>> response(
+    private ResponseEntity<ProblemDetail> response(
+            String error,
+            String message,
+            HttpStatusCode status
+    ) {
+        return ResponseEntity
+                .status(status)
+                .body(problem(error, message, status));
+    }
+
+    private ProblemDetail problem(
             String error,
             String message,
             HttpStatusCode status
     ) {
 
-        Map<String, String> body = Map.of(
-                "error", error,
-                "message", message != null
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                status,
+                message != null
                         ? message
                         : "Erreur lors du traitement"
         );
 
-        return ResponseEntity
-                .status(status)
-                .body(body);
+        // Le titre reprend la raison HTTP standard (ex. "Conflict").
+        HttpStatus resolved = HttpStatus.resolve(status.value());
+        problem.setTitle(
+                resolved != null
+                        ? resolved.getReasonPhrase()
+                        : "Erreur"
+        );
+
+        // Code métier stable, conservé pour la compatibilité avec l'ancien format.
+        problem.setProperty("error", error);
+
+        return problem;
     }
 }
