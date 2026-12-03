@@ -48,7 +48,7 @@ class ProfileModuleIT implements PostgresContainer {
     }
 
     private Long givenAdvertiser(boolean active) {
-        Advertiser advertiser = new Advertiser("adv@example.com", "YouCode", "TECH", "https://example.com");
+        Advertiser advertiser = new Advertiser("adv@example.com", "hashed-password", "YouCode", "TECH", "https://example.com");
         if (active) {
             advertiser.activate();
         }
@@ -87,7 +87,7 @@ class ProfileModuleIT implements PostgresContainer {
     @DisplayName("Suspendre un publisher ne publie pas ProfileSuspended (il n'a pas de campagnes)")
     void suspendingPublisherShouldNotPublishEvent(AssertablePublishedEvents events) {
         // Given
-        Publisher publisher = new Publisher("pub@example.com", "Ali", "Amine", Niche.TECH, "bio", "MA");
+        Publisher publisher = new Publisher("pub@example.com", "hashed-password", "Ali", "Amine", Niche.TECH, "bio", "MA");
         publisher.activate();
         Long publisherId = publisherRepository.save(publisher).getId();
 

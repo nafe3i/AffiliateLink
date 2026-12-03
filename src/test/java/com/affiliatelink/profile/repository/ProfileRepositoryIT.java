@@ -45,9 +45,9 @@ class ProfileRepositoryIT implements PostgresContainer {
     void existsByEmailShouldFindAdvertisersAndPublishers() {
         // Given
         advertiserRepository.saveAndFlush(
-                new Advertiser("adv@example.com", "YouCode", "TECH", "https://example.com"));
+                new Advertiser("adv@example.com", "hashed-password", "YouCode", "TECH", "https://example.com"));
         publisherRepository.saveAndFlush(
-                new Publisher("pub@example.com", "Ali", "Amine", Niche.TECH, "bio", "MA"));
+                new Publisher("pub@example.com", "hashed-password", "Ali", "Amine", Niche.TECH, "bio", "MA"));
 
         // When / Then
         assertThat(profileRepository.existsByEmail("adv@example.com")).isTrue();
@@ -59,7 +59,7 @@ class ProfileRepositoryIT implements PostgresContainer {
     void savedProfileShouldBePendingWithCreationDate() {
         // When
         Advertiser saved = advertiserRepository.saveAndFlush(
-                new Advertiser("adv@example.com", "YouCode", "TECH", "https://example.com"));
+                new Advertiser("adv@example.com", "hashed-password", "YouCode", "TECH", "https://example.com"));
 
         // Then
         Profile reloaded = profileRepository.findById(saved.getId()).orElseThrow();
@@ -72,11 +72,11 @@ class ProfileRepositoryIT implements PostgresContainer {
     void databaseShouldRejectSameEmailForAdvertiserAndPublisher() {
         // Given
         advertiserRepository.saveAndFlush(
-                new Advertiser("same@example.com", "YouCode", "TECH", "https://example.com"));
+                new Advertiser("same@example.com", "hashed-password", "YouCode", "TECH", "https://example.com"));
 
         // When / Then
         assertThatThrownBy(() -> publisherRepository.saveAndFlush(
-                new Publisher("same@example.com", "Ali", "Amine", Niche.TECH, "bio", "MA")))
+                new Publisher("same@example.com", "hashed-password", "Ali", "Amine", Niche.TECH, "bio", "MA")))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

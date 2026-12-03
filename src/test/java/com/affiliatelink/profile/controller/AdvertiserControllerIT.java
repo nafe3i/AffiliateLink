@@ -1,5 +1,8 @@
 package com.affiliatelink.profile.controller;
 
+import com.affiliatelink.security.config.SecurityConfig;
+import org.springframework.context.annotation.Import;
+
 import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
 import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
 import com.affiliatelink.profile.dto.advertiserDto.AdvetiserResponseDTO;
@@ -28,11 +31,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * validation Bean Validation, codes HTTP et contenu du ProblemDetail.
  * Le service est simulé (@MockitoBean) : aucune base n'est démarrée.
  */
+@Import(SecurityConfig.class) // la vraie chaîne de sécurité, pas celle par défaut de Spring Boot
 @WebMvcTest(AdvertiserController.class)
 class AdvertiserControllerIT {
 
     private static final String VALID_BODY = """
-            {"email":"adv@example.com","companyName":"YouCode",
+            {"email":"adv@example.com","password":"MotDePasse123","companyName":"YouCode",
              "sector":"TECH","website":"https://example.com"}
             """;
 
@@ -63,7 +67,7 @@ class AdvertiserControllerIT {
     void createShouldReturn400ProblemDetailWhenBodyIsInvalid() throws Exception {
         // Given : email invalide et companyName vide
         String body = """
-                {"email":"pas-un-email","companyName":"",
+                {"email":"pas-un-email","password":"court","companyName":"",
                  "sector":"TECH","website":"https://example.com"}
                 """;
 
@@ -77,7 +81,9 @@ class AdvertiserControllerIT {
                 .andExpect(jsonPath("$.title").value("Bad Request"))
                 .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.fields.email").exists())
-                .andExpect(jsonPath("$.fields.companyName").exists());
+                .andExpect(jsonPath("$.fields.companyName").exists())
+                // "court" fait moins de 8 caractères
+                .andExpect(jsonPath("$.fields.password").exists());
         verify(advertiserService, never()).createAdvertiser(any());
     }
 

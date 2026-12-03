@@ -13,6 +13,7 @@ import com.affiliatelink.profile.repository.PublisherRepository;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -29,15 +30,18 @@ public class PublisherService {
     private final PublisherRepository publisherRepository;
     private final ProfileRepository profileRepository;
     private final PublisherMapper publisherMapper;
+    private final PasswordEncoder passwordEncoder;
 
     public PublisherService(
             PublisherRepository publisherRepository,
             ProfileRepository profileRepository,
-            PublisherMapper publisherMapper
+            PublisherMapper publisherMapper,
+            PasswordEncoder passwordEncoder
     ) {
         this.publisherRepository = publisherRepository;
         this.profileRepository = profileRepository;
         this.publisherMapper = publisherMapper;
+        this.passwordEncoder = passwordEncoder;
     }
 
     // =====================================
@@ -61,6 +65,7 @@ public class PublisherService {
         // 2. Creer l'entite avec ses regles metier
         Publisher publisher = new Publisher(
                 dtoRequest.email(),
+                passwordEncoder.encode(dtoRequest.password()),
                 dtoRequest.firstName(),
                 dtoRequest.lastName(),
                 dtoRequest.niche(),

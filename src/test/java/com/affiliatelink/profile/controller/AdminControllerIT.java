@@ -1,5 +1,8 @@
 package com.affiliatelink.profile.controller;
 
+import com.affiliatelink.security.config.SecurityConfig;
+import org.springframework.context.annotation.Import;
+
 import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
 import com.affiliatelink.common.exception.profil.StatusCompteExcetion;
 import com.affiliatelink.profile.dto.ProfileDTO;
@@ -25,6 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * on vérifie 200, 400 (transition refusée / id invalide) et 404.
  * Remarque d'audit : il modifie l'état avec un GET (voir rapport).
  */
+@Import(SecurityConfig.class) // la vraie chaîne de sécurité, pas celle par défaut de Spring Boot
 @WebMvcTest(AdminController.class)
 class AdminControllerIT {
 

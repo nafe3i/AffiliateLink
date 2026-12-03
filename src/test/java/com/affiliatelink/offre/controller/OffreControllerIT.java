@@ -1,5 +1,8 @@
 package com.affiliatelink.offre.controller;
 
+import com.affiliatelink.security.config.SecurityConfig;
+import org.springframework.context.annotation.Import;
+
 import com.affiliatelink.common.domain.Niche;
 import com.affiliatelink.common.exception.offre.OffreNotFoundException;
 import com.affiliatelink.common.exception.offre.StatusNotActiveException;
@@ -42,6 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * advertiser inexistant (404) ou non actif (409), et transmission des critères
  * de recherche / pagination / tri au service.
  */
+@Import(SecurityConfig.class) // la vraie chaîne de sécurité, pas celle par défaut de Spring Boot
 @WebMvcTest(OffreController.class)
 class OffreControllerIT {
 

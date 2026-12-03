@@ -24,8 +24,8 @@ public class Advertiser extends Profile {
     protected Advertiser() {
     }
 
-    public Advertiser(String email, String companyName, String sector, String website) {
-        super(email);
+    public Advertiser(String email, String passwordHash, String companyName, String sector, String website) {
+        super(email, passwordHash);
         if (companyName == null || companyName.isBlank()) {
             throw new IllegalArgumentException("companyName is required");
         }
