@@ -1,5 +1,8 @@
 package com.affiliatelink.profile.controller;
 
+import com.affiliatelink.security.config.SecurityConfig;
+import org.springframework.context.annotation.Import;
+
 import com.affiliatelink.common.domain.Niche;
 import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
 import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
@@ -28,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Couche web de PublisherContoller (nom de classe d'origine conservé) :
  * 201, 400, 404, 409 et contenu du ProblemDetail.
  */
+@Import(SecurityConfig.class) // la vraie chaîne de sécurité, pas celle par défaut de Spring Boot
 @WebMvcTest(PublisherContoller.class)
 class PublisherControllerIT {
 

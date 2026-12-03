@@ -1,5 +1,8 @@
 package com.affiliatelink.offre.controller;
 
+import com.affiliatelink.security.config.SecurityConfig;
+import org.springframework.context.annotation.Import;
+
 import com.affiliatelink.common.exception.offre.CampagneNotFoundException;
 import com.affiliatelink.common.exception.offre.CampagneNotValidateException;
 import com.affiliatelink.common.exception.offre.CampagneStatusConflictException;
@@ -35,6 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Couche web de CampagneController : création (201), règles de rémunération (400),
  * offre ou campagne inexistante (404), transition interdite ou campagne expirée (409).
  */
+@Import(SecurityConfig.class) // la vraie chaîne de sécurité, pas celle par défaut de Spring Boot
 @WebMvcTest(CampagneController.class)
 class CampagneControllerIT {
 

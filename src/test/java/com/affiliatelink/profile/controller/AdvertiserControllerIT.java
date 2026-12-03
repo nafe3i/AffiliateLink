@@ -1,5 +1,8 @@
 package com.affiliatelink.profile.controller;
 
+import com.affiliatelink.security.config.SecurityConfig;
+import org.springframework.context.annotation.Import;
+
 import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
 import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
 import com.affiliatelink.profile.dto.advertiserDto.AdvetiserResponseDTO;
@@ -28,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * validation Bean Validation, codes HTTP et contenu du ProblemDetail.
  * Le service est simulé (@MockitoBean) : aucune base n'est démarrée.
  */
+@Import(SecurityConfig.class) // la vraie chaîne de sécurité, pas celle par défaut de Spring Boot
 @WebMvcTest(AdvertiserController.class)
 class AdvertiserControllerIT {
 
