@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: affiliatelink
       POSTGRES_USER: affiliatelink
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - "5432:5432"
     volumes:
