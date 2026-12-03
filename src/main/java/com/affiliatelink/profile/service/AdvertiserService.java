@@ -16,6 +16,7 @@ import com.affiliatelink.profile.repository.ProfileRepository;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -32,15 +33,18 @@ public class AdvertiserService implements ProfileApi {
     private final AdvertiserRepository advertiserRepository;
     private final ProfileRepository profileRepository;
     private final AdvertiserMapper advertiserMapper;
+    private final PasswordEncoder passwordEncoder;
 
     public AdvertiserService(
             AdvertiserRepository advertiserRepository,
             ProfileRepository profileRepository,
-            AdvertiserMapper advertiserMapper
+            AdvertiserMapper advertiserMapper,
+            PasswordEncoder passwordEncoder
     ) {
         this.advertiserRepository = advertiserRepository;
         this.profileRepository = profileRepository;
         this.advertiserMapper = advertiserMapper;
+        this.passwordEncoder = passwordEncoder;
     }
 
     // =====================================
@@ -62,6 +66,7 @@ public class AdvertiserService implements ProfileApi {
 
         Advertiser advertiser = new Advertiser(
                 request.email(),
+                passwordEncoder.encode(request.password()),
                 request.companyName(),
                 request.sector(),
                 request.website()

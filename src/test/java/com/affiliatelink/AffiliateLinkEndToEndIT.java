@@ -57,7 +57,7 @@ class AffiliateLinkEndToEndIT implements PostgresContainer {
         return mockMvc.perform(post("/api/advertisers")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"email":"%s","companyName":"YouCode",
+                        {"email":"%s","password":"MotDePasse123","companyName":"YouCode",
                          "sector":"TECH","website":"https://youcode.ma"}
                         """.formatted(email)));
     }

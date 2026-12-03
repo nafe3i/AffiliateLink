@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ProfileTest {
 
     private static Advertiser advertiser() {
-        return new Advertiser("adv@example.com", "YouCode", "TECH", "https://example.com");
+        return new Advertiser("adv@example.com", "hashed-password", "YouCode", "TECH", "https://example.com");
     }
 
     /** Amène un profil neuf (PENDING) dans le statut demandé en passant par des transitions légales. */
@@ -54,7 +54,7 @@ class ProfileTest {
     @DisplayName("Un publisher créé a le statut PENDING")
     void newPublisherShouldBePending() {
         // Given / When
-        Publisher publisher = new Publisher("pub@example.com", "Ali", "Amine", Niche.TECH, "bio", "MA");
+        Publisher publisher = new Publisher("pub@example.com", "hashed-password", "Ali", "Amine", Niche.TECH, "bio", "MA");
 
         // Then
         assertThat(publisher.getStatus()).isEqualTo(ProfileStatus.PENDING);
@@ -65,7 +65,7 @@ class ProfileTest {
     @ValueSource(strings = {"   "})
     void shouldRejectProfileWithoutEmail(String email) {
         // When / Then
-        assertThatThrownBy(() -> new Advertiser(email, "YouCode", "TECH", "https://example.com"))
+        assertThatThrownBy(() -> new Advertiser(email, "hashed-password", "YouCode", "TECH", "https://example.com"))
                 .isInstanceOf(EmailRequiredException.class);
     }
 
@@ -125,15 +125,24 @@ class ProfileTest {
                 Arguments.of(ProfileStatus.SUSPENDED, ProfileStatus.SUSPENDED));
     }
 
+    @ParameterizedTest(name = "hash invalide = [{0}]")
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    @DisplayName("Un profil sans hash de mot de passe est refusé (erreur de programmation)")
+    void shouldRejectProfileWithoutPasswordHash(String passwordHash) {
+        assertThatThrownBy(() -> new Advertiser("adv@example.com", passwordHash, "YouCode", "TECH", "https://example.com"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     @Test
     void advertiserShouldRejectMissingCompanyName() {
-        assertThatThrownBy(() -> new Advertiser("adv@example.com", " ", "TECH", "https://example.com"))
+        assertThatThrownBy(() -> new Advertiser("adv@example.com", "hashed-password", " ", "TECH", "https://example.com"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void publisherShouldRejectMissingNiche() {
-        assertThatThrownBy(() -> new Publisher("pub@example.com", "Ali", "Amine", null, "bio", "MA"))
+        assertThatThrownBy(() -> new Publisher("pub@example.com", "hashed-password", "Ali", "Amine", null, "bio", "MA"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

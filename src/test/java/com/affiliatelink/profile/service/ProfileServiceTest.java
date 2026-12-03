@@ -49,8 +49,7 @@ class ProfileServiceTest {
     ) {
         // GIVEN
         Long id = 2L;
-        Advertiser advertiser = new Advertiser(
-                "advertiser@example.com", "YouCode", "TECH", "https://example.com"
+        Advertiser advertiser = new Advertiser("advertiser@example.com", "hashed-password", "YouCode", "TECH", "https://example.com"
         );
         ReflectionTestUtils.setField(advertiser, "id", id);
 
@@ -100,8 +99,7 @@ class ProfileServiceTest {
     void shouldSuspendActivePublisherWithoutPublishingEvent() {
         // GIVEN
         Long id = 4L;
-        Publisher publisher = new Publisher(
-                "publisher@example.com", "Ali", "Amine", Niche.TECH,
+        Publisher publisher = new Publisher("publisher@example.com", "hashed-password", "Ali", "Amine", Niche.TECH,
                 "Développement informatique", "Morocco"
         );
         ReflectionTestUtils.setField(publisher, "id", id);

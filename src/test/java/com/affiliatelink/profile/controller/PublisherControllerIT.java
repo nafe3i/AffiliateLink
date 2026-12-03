@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PublisherControllerIT {
 
     private static final String VALID_BODY = """
-            {"email":"pub@example.com","firstName":"Ali","lastName":"Amine",
+            {"email":"pub@example.com","password":"MotDePasse123","firstName":"Ali","lastName":"Amine",
              "niche":"TECH","bio":"Java","country":"Morocco"}
             """;
 

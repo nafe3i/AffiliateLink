@@ -19,6 +19,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -36,12 +37,14 @@ class PublisherServiceTest {
     private ProfileRepository profileRepository;
     @Mock
     private PublisherMapper publisherMapper;
+    @Mock
+    private PasswordEncoder passwordEncoder;
     @InjectMocks
     private PublisherService publisherService;
 
     private static CreatePublisherRequestDTO request() {
         return new CreatePublisherRequestDTO(
-                "publisher@example.com", "Ali", "Test", Niche.TECH,
+                "publisher@example.com", "MotDePasse123", "Ali", "Test", Niche.TECH,
                 "Java", "Morocco");
     }
 
@@ -52,13 +55,14 @@ class PublisherServiceTest {
 
         assertThrows(EmailAlreadyExistsException.class,
                 () -> publisherService.createpublisher(request));
-        verifyNoInteractions(publisherRepository, publisherMapper);
+        // Pas de hachage (coûteux) pour une inscription refusée.
+        verifyNoInteractions(publisherRepository, publisherMapper, passwordEncoder);
     }
 
     @Test
     void shouldCreatePendingPublisherWhenEmailIsAvailable() {
         CreatePublisherRequestDTO request = request();
-        Publisher saved = new Publisher(request.email(), request.firstName(),
+        Publisher saved = new Publisher(request.email(), "hashed-password", request.firstName(),
                 request.lastName(), request.niche(), request.bio(), request.country());
         ReflectionTestUtils.setField(saved, "id", 4L);
         PublisherResponseDTO expected = new PublisherResponseDTO(
@@ -66,6 +70,7 @@ class PublisherServiceTest {
                 request.niche(), request.bio(), request.country(),
                 ProfileStatus.PENDING, null);
 
+        when(passwordEncoder.encode(request.password())).thenReturn("bcrypt-hash");
         when(publisherRepository.save(any(Publisher.class))).thenReturn(saved);
         when(publisherMapper.toResponse(saved)).thenReturn(expected);
         TransactionSynchronizationManager.initSynchronization();
@@ -79,7 +84,10 @@ class PublisherServiceTest {
                     () -> assertEquals(request.email(), created.getEmail()),
                     () -> assertEquals(request.firstName(), created.getFirstName()),
                     () -> assertEquals(request.niche(), created.getNiche()),
-                    () -> assertEquals(ProfileStatus.PENDING, created.getStatus())
+                    () -> assertEquals(ProfileStatus.PENDING, created.getStatus()),
+                    // Le hash produit par l'encodeur est stocké, jamais le mot de passe en clair.
+                    () -> assertEquals("bcrypt-hash", created.getPasswordHash()),
+                    () -> assertNotEquals(request.password(), created.getPasswordHash())
             );
             verify(publisherMapper).toResponse(saved);
         } finally {
