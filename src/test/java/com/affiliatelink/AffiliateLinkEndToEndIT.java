@@ -1,16 +1,13 @@
 package com.affiliatelink;
 
-import com.affiliatelink.support.DatabaseCleaner;
-import com.affiliatelink.support.PostgresContainer;
+import com.affiliatelink.support.AbstractPostgresIT;
 import com.jayway.jsonpath.JsonPath;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -37,17 +34,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class AffiliateLinkEndToEndIT implements PostgresContainer {
+class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
 
     @Autowired
     private MockMvc mockMvc;
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @BeforeEach
-    void cleanDatabase() {
-        DatabaseCleaner.clean(jdbcTemplate);
-    }
 
     // =====================================================================
     // Étapes réutilisables (appels HTTP réels)

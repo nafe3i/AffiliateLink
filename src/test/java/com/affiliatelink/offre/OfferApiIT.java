@@ -7,13 +7,10 @@ import com.affiliatelink.offre.entity.Offre;
 import com.affiliatelink.offre.entity.enums.PayoutModel;
 import com.affiliatelink.offre.repository.CampagneRepository;
 import com.affiliatelink.offre.repository.OffreRepository;
-import com.affiliatelink.support.DatabaseCleaner;
-import com.affiliatelink.support.PostgresContainer;
-import org.junit.jupiter.api.BeforeEach;
+import com.affiliatelink.support.AbstractPostgresIT;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.math.BigDecimal;
@@ -31,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 @SpringBootTest
 @ActiveProfiles("test")
-class OfferApiIT implements PostgresContainer {
+class OfferApiIT extends AbstractPostgresIT {
 
     @Autowired
     private OfferApi offerApi;
@@ -39,13 +36,6 @@ class OfferApiIT implements PostgresContainer {
     private OffreRepository offreRepository;
     @Autowired
     private CampagneRepository campagneRepository;
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @BeforeEach
-    void cleanDatabase() {
-        DatabaseCleaner.clean(jdbcTemplate);
-    }
 
     @Test
     void getCampaignShouldExposeIdOfferAndStatus() {

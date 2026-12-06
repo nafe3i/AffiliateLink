@@ -9,13 +9,10 @@ import com.affiliatelink.offre.repository.CampagneRepository;
 import com.affiliatelink.offre.repository.OffreRepository;
 import com.affiliatelink.profile.ProfileApi;
 import com.affiliatelink.profile.ProfileSuspended;
-import com.affiliatelink.support.DatabaseCleaner;
-import com.affiliatelink.support.PostgresContainer;
-import org.junit.jupiter.api.BeforeEach;
+import com.affiliatelink.support.AbstractPostgresIT;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.Scenario;
 import org.springframework.test.context.ActiveProfiles;
@@ -37,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @ApplicationModuleTest
 @ActiveProfiles("test")
-class OffreModuleIT implements PostgresContainer {
+class OffreModuleIT extends AbstractPostgresIT {
 
     @MockitoBean
     private ProfileApi profileApi;
@@ -46,13 +43,6 @@ class OffreModuleIT implements PostgresContainer {
     private OffreRepository offreRepository;
     @Autowired
     private CampagneRepository campagneRepository;
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @BeforeEach
-    void cleanDatabase() {
-        DatabaseCleaner.clean(jdbcTemplate);
-    }
 
     private Campagne givenCampaign(Long advertiserId, CampagneStatus status) {
         Offre offre = offreRepository.save(

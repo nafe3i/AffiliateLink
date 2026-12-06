@@ -6,13 +6,10 @@ import com.affiliatelink.profile.entity.Publisher;
 import com.affiliatelink.profile.repository.AdvertiserRepository;
 import com.affiliatelink.profile.repository.PublisherRepository;
 import com.affiliatelink.profile.service.ProfileService;
-import com.affiliatelink.support.DatabaseCleaner;
-import com.affiliatelink.support.PostgresContainer;
-import org.junit.jupiter.api.BeforeEach;
+import com.affiliatelink.support.AbstractPostgresIT;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.AssertablePublishedEvents;
 import org.springframework.test.context.ActiveProfiles;
@@ -29,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @ApplicationModuleTest
 @ActiveProfiles("test")
-class ProfileModuleIT implements PostgresContainer {
+class ProfileModuleIT extends AbstractPostgresIT {
 
     @Autowired
     private ProfileService profileService;
@@ -39,13 +36,6 @@ class ProfileModuleIT implements PostgresContainer {
     private PublisherRepository publisherRepository;
     @Autowired
     private TransactionTemplate transactionTemplate;
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @BeforeEach
-    void cleanDatabase() {
-        DatabaseCleaner.clean(jdbcTemplate);
-    }
 
     private Long givenAdvertiser(boolean active) {
         Advertiser advertiser = new Advertiser("adv@example.com", "hashed-password", "YouCode", "TECH", "https://example.com");

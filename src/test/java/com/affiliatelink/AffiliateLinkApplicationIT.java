@@ -1,6 +1,6 @@
 package com.affiliatelink;
 
-import com.affiliatelink.support.PostgresContainer;
+import com.affiliatelink.support.AbstractPostgresIT;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -14,7 +14,7 @@ import org.springframework.test.context.ActiveProfiles;
  */
 @SpringBootTest
 @ActiveProfiles("test")
-class AffiliateLinkApplicationIT implements PostgresContainer {
+class AffiliateLinkApplicationIT extends AbstractPostgresIT {
 
     @Test
     void contextLoads() {

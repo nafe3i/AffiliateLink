@@ -3,13 +3,12 @@ package com.affiliatelink.offre.repository;
 import com.affiliatelink.common.domain.Niche;
 import com.affiliatelink.offre.entity.Offre;
 import com.affiliatelink.offre.entity.Tag;
-import com.affiliatelink.support.PostgresContainer;
+import com.affiliatelink.support.AbstractPostgresIT;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,20 +21,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
-class TagRepositoryIT implements PostgresContainer {
+class TagRepositoryIT extends AbstractPostgresIT {
 
     @Autowired
     private TagRepository tagRepository;
     @Autowired
     private OffreRepository offreRepository;
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @org.junit.jupiter.api.BeforeEach
-    void cleanDatabase() {
-        // Base vide (annulée avec la transaction du test) : indépendance vis-à-vis des autres *IT.
-        com.affiliatelink.support.DatabaseCleaner.clean(jdbcTemplate);
-    }
 
     @Test
     void tagShouldBeStoredLowercaseAndFoundByNormalizedName() {
