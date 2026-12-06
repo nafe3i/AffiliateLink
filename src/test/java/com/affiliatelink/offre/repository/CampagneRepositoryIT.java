@@ -6,8 +6,7 @@ import com.affiliatelink.offre.entity.Campagne;
 import com.affiliatelink.offre.entity.Offre;
 import com.affiliatelink.offre.entity.enums.CampagneStatus;
 import com.affiliatelink.offre.entity.enums.PayoutModel;
-import com.affiliatelink.support.DatabaseCleaner;
-import com.affiliatelink.support.PostgresContainer;
+import com.affiliatelink.support.AbstractPostgresIT;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
-class CampagneRepositoryIT implements PostgresContainer {
+class CampagneRepositoryIT extends AbstractPostgresIT {
 
     private static final LocalDate TODAY = LocalDate.now();
 
@@ -47,13 +46,8 @@ class CampagneRepositoryIT implements PostgresContainer {
     private Offre offreB; // advertiser 1
     private Offre offreC; // advertiser 2
 
-    @Autowired
-    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
-
     @BeforeEach
     void givenOffers() {
-        // Base vide (annulée avec la transaction du test) : indépendance vis-à-vis des autres *IT.
-        DatabaseCleaner.clean(jdbcTemplate);
         offreA = offreRepository.save(new Offre(1L, "Offre A", null, "https://a.example", Niche.TECH));
         offreB = offreRepository.save(new Offre(1L, "Offre B", null, "https://b.example", Niche.TECH));
         offreC = offreRepository.save(new Offre(2L, "Offre C", null, "https://c.example", Niche.FOOD));

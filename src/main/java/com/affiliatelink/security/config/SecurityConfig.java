@@ -24,11 +24,13 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
-                .authorizeHttpRequests(auth -> auth
-                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/advertisers", "/api/publishers").permitAll()
-                        // TODO US3 : remplacer par authenticated() quand le filtre JWT existera
-                        .anyRequest().permitAll()
+                .authorizeHttpRequests(auth -> {
+                            auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
+                            auth.requestMatchers(HttpMethod.POST, "/api/advertisers", "/api/publishers").permitAll();
+                            auth.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll();
+                            auth.anyRequest().permitAll();
+                            // TODO US3 : remplacer par authenticated() quand le filtre JWT existera
+                        }
                 )
                 .build();
     }

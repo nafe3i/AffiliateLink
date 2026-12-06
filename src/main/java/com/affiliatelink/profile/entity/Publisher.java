@@ -1,6 +1,7 @@
 package com.affiliatelink.profile.entity;
 
 import com.affiliatelink.common.domain.Niche;
+import com.affiliatelink.profile.ProfileRole;
 import jakarta.persistence.*;
 
 @Entity
@@ -75,5 +76,10 @@ public class Publisher extends Profile {
 
     public String getCountry() {
         return country;
+    }
+
+    @Override
+    public ProfileRole getRole() {
+        return ProfileRole.PUBLISHER;
     }
 }

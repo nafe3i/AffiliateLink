@@ -5,7 +5,7 @@ import com.affiliatelink.profile.entity.Advertiser;
 import com.affiliatelink.profile.entity.Profile;
 import com.affiliatelink.profile.entity.Publisher;
 import com.affiliatelink.profile.entity.enums.ProfileStatus;
-import com.affiliatelink.support.PostgresContainer;
+import com.affiliatelink.support.AbstractPostgresIT;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
-class ProfileRepositoryIT implements PostgresContainer {
+class ProfileRepositoryIT extends AbstractPostgresIT {
 
     @Autowired
     private ProfileRepository profileRepository;
@@ -31,15 +31,6 @@ class ProfileRepositoryIT implements PostgresContainer {
     private AdvertiserRepository advertiserRepository;
     @Autowired
     private PublisherRepository publisherRepository;
-
-    @Autowired
-    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
-
-    @org.junit.jupiter.api.BeforeEach
-    void cleanDatabase() {
-        // Base vide (annulée avec la transaction du test) : indépendance vis-à-vis des autres *IT.
-        com.affiliatelink.support.DatabaseCleaner.clean(jdbcTemplate);
-    }
 
     @Test
     void existsByEmailShouldFindAdvertisersAndPublishers() {

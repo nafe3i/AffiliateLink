@@ -68,7 +68,10 @@ class ProfileServiceTest {
         TransactionSynchronizationManager.initSynchronization();
         try {
             // WHEN
-            ProfileDTO actual = profileService.changeProfileStatus(id);
+            // Suspendre si la cible est SUSPENDED, sinon activer (intention explicite)
+            ProfileDTO actual = expectedStatus == ProfileStatus.SUSPENDED
+                    ? profileService.suspendProfile(id)
+                    : profileService.activateProfile(id);
 
             // THEN
             Assertions.assertEquals(expectedStatus, actual.status());
@@ -109,7 +112,7 @@ class ProfileServiceTest {
         TransactionSynchronizationManager.initSynchronization();
         try {
             // WHEN
-            ProfileDTO result = profileService.changeProfileStatus(id);
+            ProfileDTO result = profileService.suspendProfile(id);
 
             // THEN
             Assertions.assertEquals(ProfileStatus.SUSPENDED, result.status());
@@ -132,7 +135,7 @@ class ProfileServiceTest {
         // WHEN / THEN
         Assertions.assertThrows(
                 ProfileNotFoudException.class,
-                () -> profileService.changeProfileStatus(absentId)
+                () -> profileService.suspendProfile(absentId)
         );
         Mockito.verifyNoInteractions(applicationEventPublisher);
     }

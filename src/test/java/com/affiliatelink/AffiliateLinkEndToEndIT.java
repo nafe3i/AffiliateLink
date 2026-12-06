@@ -1,16 +1,13 @@
 package com.affiliatelink;
 
-import com.affiliatelink.support.DatabaseCleaner;
-import com.affiliatelink.support.PostgresContainer;
+import com.affiliatelink.support.AbstractPostgresIT;
 import com.jayway.jsonpath.JsonPath;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -37,17 +34,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class AffiliateLinkEndToEndIT implements PostgresContainer {
+class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
 
     @Autowired
     private MockMvc mockMvc;
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @BeforeEach
-    void cleanDatabase() {
-        DatabaseCleaner.clean(jdbcTemplate);
-    }
 
     // =====================================================================
     // Étapes réutilisables (appels HTTP réels)
@@ -64,8 +54,8 @@ class AffiliateLinkEndToEndIT implements PostgresContainer {
 
     private long registerActiveAdvertiser(String email) throws Exception {
         long id = idOf(registerAdvertiser(email).andExpect(status().isCreated()));
-        // L'admin bascule le statut : PENDING -> ACTIVE
-        mockMvc.perform(get("/api/admin/profiles/{id}/status", id))
+        // L'admin active le compte : PENDING -> ACTIVE
+        mockMvc.perform(patch("/api/admin/profiles/{id}/activate", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
         return id;
@@ -261,7 +251,7 @@ class AffiliateLinkEndToEndIT implements PostgresContainer {
         changeCampaignStatus(campaignB, "ACTIVE").andExpect(status().isNoContent());
 
         // When : l'admin suspend l'advertiser (ACTIVE -> SUSPENDED)
-        mockMvc.perform(get("/api/admin/profiles/{id}/status", advertiserId))
+        mockMvc.perform(patch("/api/admin/profiles/{id}/suspend", advertiserId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUSPENDED"));
 

@@ -4,8 +4,7 @@ import com.affiliatelink.common.domain.Niche;
 import com.affiliatelink.offre.entity.Offre;
 import com.affiliatelink.offre.entity.Tag;
 import com.affiliatelink.offre.repository.specification.OffreSpecifications;
-import com.affiliatelink.support.DatabaseCleaner;
-import com.affiliatelink.support.PostgresContainer;
+import com.affiliatelink.support.AbstractPostgresIT;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
-class OffreRepositoryIT implements PostgresContainer {
+class OffreRepositoryIT extends AbstractPostgresIT {
 
     @Autowired
     private OffreRepository offreRepository;
@@ -42,14 +41,8 @@ class OffreRepositoryIT implements PostgresContainer {
     private Offre gamingConsole; // advertiser 1, GAMING, tag console
     private Offre javaBeauty;    // advertiser 2, BEAUTY, tag java
 
-    @Autowired
-    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
-
     @BeforeEach
     void givenThreeOffers() {
-        // Base vide (dans la transaction du test, annulée à la fin) : les données
-        // validées par d'autres *IT (bout en bout, modules) ne doivent pas fausser les résultats.
-        DatabaseCleaner.clean(jdbcTemplate);
         Tag java = tagRepository.save(new Tag("java"));
         Tag spring = tagRepository.save(new Tag("spring"));
         Tag console = tagRepository.save(new Tag("console"));
