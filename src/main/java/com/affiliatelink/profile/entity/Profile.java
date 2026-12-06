@@ -2,6 +2,7 @@ package com.affiliatelink.profile.entity;
 
 import com.affiliatelink.common.exception.profil.EmailRequiredException;
 import com.affiliatelink.common.exception.profil.StatusCompteExcetion;
+import com.affiliatelink.profile.ProfileRole;
 import com.affiliatelink.profile.entity.enums.ProfileStatus;
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -69,6 +70,12 @@ public abstract class Profile {
     public Instant getCreatedAt() {
         return createdAt;
     }
+
+    /**
+     * Rôle du profil, défini par chaque sous-classe (polymorphisme plutôt que instanceof) :
+     * un nouveau type de profil ne compile pas tant qu'il ne déclare pas son rôle.
+     */
+    public abstract ProfileRole getRole();
 
     public void activate() {
         if (status != ProfileStatus.PENDING

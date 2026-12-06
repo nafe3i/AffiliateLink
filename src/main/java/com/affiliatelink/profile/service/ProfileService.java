@@ -2,9 +2,9 @@
 package com.affiliatelink.profile.service;
 
 import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
+import com.affiliatelink.profile.ProfileRole;
 import com.affiliatelink.profile.ProfileSuspended;
 import com.affiliatelink.profile.dto.ProfileDTO;
-import com.affiliatelink.profile.entity.Advertiser;
 import com.affiliatelink.profile.entity.Profile;
 import com.affiliatelink.profile.entity.enums.ProfileStatus;
 import com.affiliatelink.profile.repository.ProfileRepository;
@@ -55,7 +55,8 @@ public class ProfileService {
 
         ProfileStatus ancienStatut = profile.getStatus();
 
-        boolean isAdvertiser = profile instanceof Advertiser;
+        ProfileRole role = profile.getRole();
+        boolean isAdvertiser = role == ProfileRole.ADVERTISER;
         boolean suspensionEventPublished = false;
 
         if (ancienStatut == ProfileStatus.ACTIVE) {
@@ -98,7 +99,7 @@ public class ProfileService {
                 profile.getId(),
                 ancienStatut,
                 nouveauStatut,
-                isAdvertiser,
+                role,
                 suspensionEventPublished
         );
 
@@ -113,7 +114,7 @@ public class ProfileService {
             Long profileId,
             ProfileStatus ancienStatut,
             ProfileStatus nouveauStatut,
-            boolean isAdvertiser,
+            ProfileRole role,
             boolean suspensionEventPublished
     ) {
 
@@ -126,7 +127,7 @@ public class ProfileService {
                         log.info(
                                 "Profile status changed profileId={} type={} from={} to={}",
                                 profileId,
-                                isAdvertiser ? "ADVERTISER" : "OTHER",
+                                role,
                                 ancienStatut,
                                 nouveauStatut
                         );
