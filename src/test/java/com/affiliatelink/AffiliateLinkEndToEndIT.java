@@ -54,8 +54,8 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
 
     private long registerActiveAdvertiser(String email) throws Exception {
         long id = idOf(registerAdvertiser(email).andExpect(status().isCreated()));
-        // L'admin bascule le statut : PENDING -> ACTIVE
-        mockMvc.perform(get("/api/admin/profiles/{id}/status", id))
+        // L'admin active le compte : PENDING -> ACTIVE
+        mockMvc.perform(patch("/api/admin/profiles/{id}/activate", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
         return id;
@@ -251,7 +251,7 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
         changeCampaignStatus(campaignB, "ACTIVE").andExpect(status().isNoContent());
 
         // When : l'admin suspend l'advertiser (ACTIVE -> SUSPENDED)
-        mockMvc.perform(get("/api/admin/profiles/{id}/status", advertiserId))
+        mockMvc.perform(patch("/api/admin/profiles/{id}/suspend", advertiserId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUSPENDED"));
 

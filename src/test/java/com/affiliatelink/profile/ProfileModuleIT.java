@@ -52,7 +52,7 @@ class ProfileModuleIT extends AbstractPostgresIT {
         Long advertiserId = givenAdvertiser(true);
 
         // When
-        transactionTemplate.executeWithoutResult(tx -> profileService.changeProfileStatus(advertiserId));
+        transactionTemplate.executeWithoutResult(tx -> profileService.suspendProfile(advertiserId));
 
         // Then
         assertThat(events)
@@ -67,7 +67,7 @@ class ProfileModuleIT extends AbstractPostgresIT {
         Long advertiserId = givenAdvertiser(false);
 
         // When
-        transactionTemplate.executeWithoutResult(tx -> profileService.changeProfileStatus(advertiserId));
+        transactionTemplate.executeWithoutResult(tx -> profileService.activateProfile(advertiserId));
 
         // Then
         assertThat(events.ofType(ProfileSuspended.class)).isEmpty();
@@ -82,7 +82,7 @@ class ProfileModuleIT extends AbstractPostgresIT {
         Long publisherId = publisherRepository.save(publisher).getId();
 
         // When
-        transactionTemplate.executeWithoutResult(tx -> profileService.changeProfileStatus(publisherId));
+        transactionTemplate.executeWithoutResult(tx -> profileService.suspendProfile(publisherId));
 
         // Then
         assertThat(events.ofType(ProfileSuspended.class)).isEmpty();

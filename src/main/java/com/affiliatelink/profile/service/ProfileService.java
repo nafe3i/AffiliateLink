@@ -37,73 +37,88 @@ public class ProfileService {
     // =====================================
     // CHANGEMENT DE STATUT D'UN PROFIL
     // =====================================
+    // Deux operations explicites plutot qu'une bascule : le client exprime son
+    // intention, et rejouer la meme requete ne remet pas le compte dans l'etat
+    // precedent. Une transition impossible (ex. suspendre un compte deja suspendu)
+    // leve StatusCompteExcetion depuis l'entite.
 
     @Transactional
-    public ProfileDTO changeProfileStatus(Long idProfile) {
+    public ProfileDTO activateProfile(Long idProfile) {
 
-        log.debug(
-                "Profile status change requested profileId={}",
-                idProfile
+        log.debug("Profile activation requested profileId={}", idProfile);
+
+        Profile profile = findProfile(idProfile);
+        ProfileStatus ancienStatut = profile.getStatus();
+
+        // PENDING ou SUSPENDED -> ACTIVE
+        profile.activate();
+
+        logStatusChangeAfterCommit(
+                profile.getId(),
+                ancienStatut,
+                profile.getStatus(),
+                profile.getRole(),
+                false
         );
 
-        Profile profile = profileRepository.findById(idProfile)
+        return toDto(profile);
+    }
+
+    @Transactional
+    public ProfileDTO suspendProfile(Long idProfile) {
+
+        log.debug("Profile suspension requested profileId={}", idProfile);
+
+        Profile profile = findProfile(idProfile);
+        ProfileStatus ancienStatut = profile.getStatus();
+        ProfileRole role = profile.getRole();
+
+        // ACTIVE -> SUSPENDED
+        profile.suspend();
+
+        // Les campagnes appartiennent aux advertisers.
+        // Ne pas publier cet evenement pour un publisher ou un admin.
+        boolean suspensionEventPublished = false;
+        if (role == ProfileRole.ADVERTISER) {
+
+            applicationEventPublisher.publishEvent(
+                    new ProfileSuspended(profile.getId())
+            );
+
+            suspensionEventPublished = true;
+
+            log.debug(
+                    "ProfileSuspended event published profileId={}",
+                    idProfile
+            );
+        }
+
+        logStatusChangeAfterCommit(
+                profile.getId(),
+                ancienStatut,
+                profile.getStatus(),
+                role,
+                suspensionEventPublished
+        );
+
+        return toDto(profile);
+    }
+
+    private Profile findProfile(Long idProfile) {
+        return profileRepository.findById(idProfile)
                 .orElseThrow(() ->
                         new ProfileNotFoudException(
                                 "Profile not found : " + idProfile
                         )
                 );
+    }
 
-        ProfileStatus ancienStatut = profile.getStatus();
-
-        ProfileRole role = profile.getRole();
-        boolean isAdvertiser = role == ProfileRole.ADVERTISER;
-        boolean suspensionEventPublished = false;
-
-        if (ancienStatut == ProfileStatus.ACTIVE) {
-
-            // Transition ACTIVE -> SUSPENDED
-            profile.suspend();
-
-            // Les campagnes appartiennent aux advertisers.
-            // Ne pas publier cet evenement pour un publisher.
-            if (isAdvertiser) {
-
-                applicationEventPublisher.publishEvent(
-                        new ProfileSuspended(profile.getId())
-                );
-
-                suspensionEventPublished = true;
-
-                log.debug(
-                        "ProfileSuspended event published profileId={}",
-                        idProfile
-                );
-            }
-
-        } else {
-
-            // Conserve le comportement actuel :
-            // tout statut non ACTIVE est traite par activate().
-            profile.activate();
-        }
-
-        ProfileStatus nouveauStatut = profile.getStatus();
-
-        ProfileDTO response = new ProfileDTO(
+    private static ProfileDTO toDto(Profile profile) {
+        return new ProfileDTO(
                 profile.getId(),
                 profile.getEmail(),
-                nouveauStatut
+                profile.getStatus()
         );
-
-        logStatusChangeAfterCommit(
-                profile.getId(),
-                ancienStatut,
-                nouveauStatut,
-                role,
-                suspensionEventPublished
-        );
-
-        return response;
     }
 
     // =====================================

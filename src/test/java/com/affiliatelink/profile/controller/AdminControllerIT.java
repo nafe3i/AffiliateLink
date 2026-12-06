@@ -16,17 +16,16 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Couche web de AdminController (bascule ACTIVE <-> SUSPENDED d'un profil).
+ * Couche web de AdminController (PATCH /activate et /suspend d'un profil).
  *
- * Cet endpoint ne crée rien (pas de 201) et ne produit pas de 400 de transition :
+ * Ces endpoints ne créent rien (pas de 201) :
  * on vérifie 200, 409 (transition refusée par l'état actuel) et 404.
- * Remarque d'audit : il modifie l'état avec un GET (voir rapport).
  */
 @Import(SecurityConfig.class) // la vraie chaîne de sécurité, pas celle par défaut de Spring Boot
 @WebMvcTest(AdminController.class)
@@ -39,25 +38,25 @@ class AdminControllerIT {
     private ProfileService profileService;
 
     @Test
-    void changeStatusShouldReturn200WithNewStatus() throws Exception {
+    void suspendShouldReturn200WithNewStatus() throws Exception {
         // Given
-        when(profileService.changeProfileStatus(1L))
+        when(profileService.suspendProfile(1L))
                 .thenReturn(new ProfileDTO(1L, "adv@example.com", ProfileStatus.SUSPENDED));
 
         // When / Then
-        mockMvc.perform(get("/api/admin/profiles/1/status"))
+        mockMvc.perform(patch("/api/admin/profiles/1/suspend"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUSPENDED"));
     }
 
     @Test
-    void changeStatusShouldReturn404ProblemDetailWhenProfileDoesNotExist() throws Exception {
+    void suspendShouldReturn404ProblemDetailWhenProfileDoesNotExist() throws Exception {
         // Given
-        when(profileService.changeProfileStatus(99L))
+        when(profileService.suspendProfile(99L))
                 .thenThrow(new ProfileNotFoudException("Profile not found : 99"));
 
         // When / Then
-        mockMvc.perform(get("/api/admin/profiles/99/status"))
+        mockMvc.perform(patch("/api/admin/profiles/99/suspend"))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(404))
@@ -67,13 +66,13 @@ class AdminControllerIT {
     }
 
     @Test
-    void changeStatusShouldReturn409WhenTransitionIsRefused() throws Exception {
+    void activateShouldReturn409WhenTransitionIsRefused() throws Exception {
         // Given
-        when(profileService.changeProfileStatus(1L))
+        when(profileService.activateProfile(1L))
                 .thenThrow(new StatusCompteExcetion("Activation impossible depuis ACTIVE"));
 
         // When / Then
-        mockMvc.perform(get("/api/admin/profiles/1/status"))
+        mockMvc.perform(patch("/api/admin/profiles/1/activate"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("PROFILE_STATUS_INVALID"));
