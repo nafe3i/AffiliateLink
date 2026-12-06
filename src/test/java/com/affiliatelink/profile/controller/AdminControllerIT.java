@@ -24,8 +24,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Couche web de AdminController (bascule ACTIVE <-> SUSPENDED d'un profil).
  *
- * Cet endpoint ne crée rien (pas de 201) et ne produit pas de 409 :
- * on vérifie 200, 400 (transition refusée / id invalide) et 404.
+ * Cet endpoint ne crée rien (pas de 201) et ne produit pas de 400 de transition :
+ * on vérifie 200, 409 (transition refusée par l'état actuel) et 404.
  * Remarque d'audit : il modifie l'état avec un GET (voir rapport).
  */
 @Import(SecurityConfig.class) // la vraie chaîne de sécurité, pas celle par défaut de Spring Boot
@@ -67,15 +67,15 @@ class AdminControllerIT {
     }
 
     @Test
-    void changeStatusShouldReturn400WhenTransitionIsRefused() throws Exception {
+    void changeStatusShouldReturn409WhenTransitionIsRefused() throws Exception {
         // Given
         when(profileService.changeProfileStatus(1L))
                 .thenThrow(new StatusCompteExcetion("Activation impossible depuis ACTIVE"));
 
         // When / Then
         mockMvc.perform(get("/api/admin/profiles/1/status"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("PROFILE_STATUS_INVALID"));
     }
 }

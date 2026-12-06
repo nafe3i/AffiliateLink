@@ -80,6 +80,8 @@ public class GlobalExceptionHandler {
         );
     }
 
+    // 409 et non 400 : la requete est bien formee, c'est l'etat actuel du profil
+    // qui interdit la transition (ex. suspendre un compte deja suspendu).
     @ExceptionHandler(StatusCompteExcetion.class)
     public ResponseEntity<ProblemDetail> handleProfileStatus(
             StatusCompteExcetion exception
@@ -87,7 +89,7 @@ public class GlobalExceptionHandler {
         return rejected(
                 "PROFILE_STATUS_INVALID",
                 exception.getMessage(),
-                HttpStatus.BAD_REQUEST
+                HttpStatus.CONFLICT
         );
     }
 
