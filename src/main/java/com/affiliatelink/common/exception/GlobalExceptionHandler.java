@@ -16,6 +16,8 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -86,6 +88,36 @@ public class GlobalExceptionHandler {
                 "PROFILE_STATUS_INVALID",
                 exception.getMessage(),
                 HttpStatus.BAD_REQUEST
+        );
+    }
+
+    // =====================================
+    // AUTHENTIFICATION (LOGIN)
+    // =====================================
+
+    // E-mail inconnu OU mauvais mot de passe : même réponse, pour ne pas révéler
+    // quels e-mails sont inscrits (énumération d'utilisateurs).
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ProblemDetail> handleBadCredentials(
+            BadCredentialsException exception
+    ) {
+        return rejected(
+                "INVALID_CREDENTIALS",
+                "Email ou mot de passe incorrect",
+                HttpStatus.UNAUTHORIZED
+        );
+    }
+
+    // Levée seulement APRÈS un mot de passe correct (post-authentication checks) :
+    // seul le vrai propriétaire apprend que son compte est PENDING ou SUSPENDED.
+    @ExceptionHandler(DisabledException.class)
+    public ResponseEntity<ProblemDetail> handleAccountDisabled(
+            DisabledException exception
+    ) {
+        return rejected(
+                "ACCOUNT_NOT_ACTIVE",
+                "Le compte n'est pas actif",
+                HttpStatus.FORBIDDEN
         );
     }
 
