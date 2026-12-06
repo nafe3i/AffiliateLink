@@ -1,6 +1,7 @@
 package com.affiliatelink.profile.entity;
 
 
+import com.affiliatelink.profile.ProfileRole;
 import com.affiliatelink.profile.entity.Profile;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -24,8 +25,8 @@ public class Advertiser extends Profile {
     protected Advertiser() {
     }
 
-    public Advertiser(String email, String companyName, String sector, String website) {
-        super(email);
+    public Advertiser(String email, String passwordHash, String companyName, String sector, String website) {
+        super(email, passwordHash);
         if (companyName == null || companyName.isBlank()) {
             throw new IllegalArgumentException("companyName is required");
         }
@@ -52,5 +53,10 @@ public class Advertiser extends Profile {
 
     public String getWebsite() {
         return website;
+    }
+
+    @Override
+    public ProfileRole getRole() {
+        return ProfileRole.ADVERTISER;
     }
 }

@@ -14,6 +14,11 @@ public record CreatePublisherRequestDTO(
         @Size(max = 255, message = "Email must not exceed 255 characters")
         String email,
 
+        // 72 max : BCrypt n'utilise que les 72 premiers octets du mot de passe.
+        @NotBlank(message = "Password is required")
+        @Size(min = 8, max = 72, message = "Password must contain between 8 and 72 characters")
+        String password,
+
         @NotBlank(message = "First name is required")
         @Size(max = 100, message = "First name must not exceed 100 characters")
         String firstName,

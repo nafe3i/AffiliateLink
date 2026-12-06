@@ -12,7 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 
-import com.affiliatelink.support.PostgresContainer;
+import com.affiliatelink.support.AbstractPostgresIT;
 import org.springframework.test.context.ActiveProfiles;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @SpringBootTest
 @ActiveProfiles("test")
-class OffreServiceInspectionIT implements PostgresContainer {
+class OffreServiceInspectionIT extends AbstractPostgresIT {
 
     @Autowired
     private ApplicationContext context;
@@ -103,6 +103,5 @@ class OffreServiceInspectionIT implements PostgresContainer {
 
         assertSame(premier, second);
     }
-
 
 }

@@ -49,8 +49,7 @@ class ProfileServiceTest {
     ) {
         // GIVEN
         Long id = 2L;
-        Advertiser advertiser = new Advertiser(
-                "advertiser@example.com", "YouCode", "TECH", "https://example.com"
+        Advertiser advertiser = new Advertiser("advertiser@example.com", "hashed-password", "YouCode", "TECH", "https://example.com"
         );
         ReflectionTestUtils.setField(advertiser, "id", id);
 
@@ -69,7 +68,10 @@ class ProfileServiceTest {
         TransactionSynchronizationManager.initSynchronization();
         try {
             // WHEN
-            ProfileDTO actual = profileService.changeProfileStatus(id);
+            // Suspendre si la cible est SUSPENDED, sinon activer (intention explicite)
+            ProfileDTO actual = expectedStatus == ProfileStatus.SUSPENDED
+                    ? profileService.suspendProfile(id)
+                    : profileService.activateProfile(id);
 
             // THEN
             Assertions.assertEquals(expectedStatus, actual.status());
@@ -100,8 +102,7 @@ class ProfileServiceTest {
     void shouldSuspendActivePublisherWithoutPublishingEvent() {
         // GIVEN
         Long id = 4L;
-        Publisher publisher = new Publisher(
-                "publisher@example.com", "Ali", "Amine", Niche.TECH,
+        Publisher publisher = new Publisher("publisher@example.com", "hashed-password", "Ali", "Amine", Niche.TECH,
                 "Développement informatique", "Morocco"
         );
         ReflectionTestUtils.setField(publisher, "id", id);
@@ -111,7 +112,7 @@ class ProfileServiceTest {
         TransactionSynchronizationManager.initSynchronization();
         try {
             // WHEN
-            ProfileDTO result = profileService.changeProfileStatus(id);
+            ProfileDTO result = profileService.suspendProfile(id);
 
             // THEN
             Assertions.assertEquals(ProfileStatus.SUSPENDED, result.status());
@@ -134,7 +135,7 @@ class ProfileServiceTest {
         // WHEN / THEN
         Assertions.assertThrows(
                 ProfileNotFoudException.class,
-                () -> profileService.changeProfileStatus(absentId)
+                () -> profileService.suspendProfile(absentId)
         );
         Mockito.verifyNoInteractions(applicationEventPublisher);
     }

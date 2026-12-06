@@ -21,6 +21,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -39,17 +40,18 @@ class AdvertiserServiceTest {
     private AdvertiserRepository advertiserRepository;
     @Mock
     private AdvertiserMapper advertiserMapper;
+    @Mock
+    private PasswordEncoder passwordEncoder;
     @InjectMocks
     private AdvertiserService advertiserService;
 
     private static CreateAdvertiserRequestDto request() {
         return new CreateAdvertiserRequestDto(
-                "advertiser@example.com", "YouCode", "TECH", "https://example.com");
+                "advertiser@example.com", "MotDePasse123", "YouCode", "TECH", "https://example.com");
     }
 
     private static Advertiser advertiser(Long id) {
-        Advertiser advertiser = new Advertiser(
-                "advertiser@example.com", "YouCode", "TECH", "https://example.com");
+        Advertiser advertiser = new Advertiser("advertiser@example.com", "hashed-password", "YouCode", "TECH", "https://example.com");
         ReflectionTestUtils.setField(advertiser, "id", id);
         return advertiser;
     }
@@ -64,7 +66,8 @@ class AdvertiserServiceTest {
         // When / Then
         assertThrows(EmailAlreadyExistsException.class,
                 () -> advertiserService.createAdvertiser(request));
-        verifyNoInteractions(advertiserRepository, advertiserMapper);
+        // Pas de hachage (coûteux) pour une inscription refusée.
+        verifyNoInteractions(advertiserRepository, advertiserMapper, passwordEncoder);
     }
 
     @Test
@@ -76,6 +79,7 @@ class AdvertiserServiceTest {
         AdvetiserResponseDTO expected = new AdvetiserResponseDTO(
                 5L, request.email(), request.companyName(), request.sector(),
                 request.website(), ProfileStatus.PENDING);
+        when(passwordEncoder.encode(request.password())).thenReturn("bcrypt-hash");
         when(advertiserRepository.save(any(Advertiser.class))).thenReturn(savedAdvertiser);
         when(advertiserMapper.toResponse(savedAdvertiser)).thenReturn(expected);
         // existsByEmail() vaut false par défaut avec Mockito : pas de stub inutile.
@@ -94,7 +98,10 @@ class AdvertiserServiceTest {
                     () -> assertEquals(request.companyName(), toSave.getCompanyName()),
                     () -> assertEquals(request.sector(), toSave.getSector()),
                     () -> assertEquals(request.website(), toSave.getWebsite()),
-                    () -> assertEquals(ProfileStatus.PENDING, toSave.getStatus())
+                    () -> assertEquals(ProfileStatus.PENDING, toSave.getStatus()),
+                    // Le hash produit par l'encodeur est stocké, jamais le mot de passe en clair.
+                    () -> assertEquals("bcrypt-hash", toSave.getPasswordHash()),
+                    () -> assertNotEquals(request.password(), toSave.getPasswordHash())
             );
             verify(advertiserMapper).toResponse(savedAdvertiser);
         } finally {

@@ -1,6 +1,7 @@
 package com.affiliatelink.profile.entity;
 
 import com.affiliatelink.common.domain.Niche;
+import com.affiliatelink.profile.ProfileRole;
 import jakarta.persistence.*;
 
 @Entity
@@ -29,13 +30,14 @@ public class Publisher extends Profile {
 
     public Publisher(
             String email,
+            String passwordHash,
             String firstName,
             String lastName,
             Niche niche,
             String bio,
             String country
     ) {
-        super(email);
+        super(email, passwordHash);
 
         if (firstName == null || firstName.isBlank()) {
             throw new IllegalArgumentException("First name is required");
@@ -74,5 +76,10 @@ public class Publisher extends Profile {
 
     public String getCountry() {
         return country;
+    }
+
+    @Override
+    public ProfileRole getRole() {
+        return ProfileRole.PUBLISHER;
     }
 }

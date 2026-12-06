@@ -5,7 +5,7 @@ import com.affiliatelink.profile.entity.Advertiser;
 import com.affiliatelink.profile.entity.Profile;
 import com.affiliatelink.profile.entity.Publisher;
 import com.affiliatelink.profile.entity.enums.ProfileStatus;
-import com.affiliatelink.support.PostgresContainer;
+import com.affiliatelink.support.AbstractPostgresIT;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
-class ProfileRepositoryIT implements PostgresContainer {
+class ProfileRepositoryIT extends AbstractPostgresIT {
 
     @Autowired
     private ProfileRepository profileRepository;
@@ -32,22 +32,13 @@ class ProfileRepositoryIT implements PostgresContainer {
     @Autowired
     private PublisherRepository publisherRepository;
 
-    @Autowired
-    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
-
-    @org.junit.jupiter.api.BeforeEach
-    void cleanDatabase() {
-        // Base vide (annulée avec la transaction du test) : indépendance vis-à-vis des autres *IT.
-        com.affiliatelink.support.DatabaseCleaner.clean(jdbcTemplate);
-    }
-
     @Test
     void existsByEmailShouldFindAdvertisersAndPublishers() {
         // Given
         advertiserRepository.saveAndFlush(
-                new Advertiser("adv@example.com", "YouCode", "TECH", "https://example.com"));
+                new Advertiser("adv@example.com", "hashed-password", "YouCode", "TECH", "https://example.com"));
         publisherRepository.saveAndFlush(
-                new Publisher("pub@example.com", "Ali", "Amine", Niche.TECH, "bio", "MA"));
+                new Publisher("pub@example.com", "hashed-password", "Ali", "Amine", Niche.TECH, "bio", "MA"));
 
         // When / Then
         assertThat(profileRepository.existsByEmail("adv@example.com")).isTrue();
@@ -59,7 +50,7 @@ class ProfileRepositoryIT implements PostgresContainer {
     void savedProfileShouldBePendingWithCreationDate() {
         // When
         Advertiser saved = advertiserRepository.saveAndFlush(
-                new Advertiser("adv@example.com", "YouCode", "TECH", "https://example.com"));
+                new Advertiser("adv@example.com", "hashed-password", "YouCode", "TECH", "https://example.com"));
 
         // Then
         Profile reloaded = profileRepository.findById(saved.getId()).orElseThrow();
@@ -72,11 +63,11 @@ class ProfileRepositoryIT implements PostgresContainer {
     void databaseShouldRejectSameEmailForAdvertiserAndPublisher() {
         // Given
         advertiserRepository.saveAndFlush(
-                new Advertiser("same@example.com", "YouCode", "TECH", "https://example.com"));
+                new Advertiser("same@example.com", "hashed-password", "YouCode", "TECH", "https://example.com"));
 
         // When / Then
         assertThatThrownBy(() -> publisherRepository.saveAndFlush(
-                new Publisher("same@example.com", "Ali", "Amine", Niche.TECH, "bio", "MA")))
+                new Publisher("same@example.com", "hashed-password", "Ali", "Amine", Niche.TECH, "bio", "MA")))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 }
