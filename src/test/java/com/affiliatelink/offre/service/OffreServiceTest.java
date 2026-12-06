@@ -1,6 +1,7 @@
 package com.affiliatelink.offre.service;
 
 import com.affiliatelink.common.domain.Niche;
+import com.affiliatelink.common.exception.offre.OffreNotFoundException;
 import com.affiliatelink.common.exception.offre.StatusNotActiveException;
 import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
 import com.affiliatelink.offre.dto.CreateOffreRequest;
@@ -39,13 +40,20 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class OffreServiceTest {
-    @Mock private OffreRepository offreRepository;
-    @Mock private TagRepository tagRepository;
-    @Mock private ProfileApi profileApi;
-    @Mock private CampagneMapper campagneMapper;
-    @Mock private CampagneRepository campagneRepository;
-    @Mock private OffreMapping offreMapping;
-    @InjectMocks private OffreService offreService;
+    @Mock
+    private OffreRepository offreRepository;
+    @Mock
+    private TagRepository tagRepository;
+    @Mock
+    private ProfileApi profileApi;
+    @Mock
+    private CampagneMapper campagneMapper;
+    @Mock
+    private CampagneRepository campagneRepository;
+    @Mock
+    private OffreMapping offreMapping;
+    @InjectMocks
+    private OffreService offreService;
 
     private static CreateOffreRequest request(List<String> tags) {
         return new CreateOffreRequest(
