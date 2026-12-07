@@ -111,7 +111,21 @@ public class RefreshTokenService {
         return new ConsumedRefreshToken(token.getProfileId(), token.getFamilyId());
     }
 
-    /** Révoque toute une session (déconnexion, compte devenu inactif). */
+    /**
+     * Déconnexion : révoque toute la session à laquelle appartient ce token.
+     * Silencieux si le token est inconnu : la réponse ne doit rien révéler, et se déconnecter
+     * deux fois n'est pas une erreur (opération idempotente).
+     */
+    @Transactional
+    public void revokeSessionOf(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            return;
+        }
+        refreshTokenRepository.findByTokenHash(hash(rawToken))
+                .ifPresent(token -> refreshTokenRepository.revokeFamily(token.getFamilyId(), clock.instant()));
+    }
+
+    /** Révoque toute une session (compte devenu inactif). */
     @Transactional
     public void revokeFamily(UUID familyId) {
         refreshTokenRepository.revokeFamily(familyId, clock.instant());

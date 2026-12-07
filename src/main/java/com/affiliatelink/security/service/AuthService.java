@@ -97,6 +97,16 @@ public class AuthService {
         return response(accessToken, refreshToken);
     }
 
+    /**
+     * Déconnexion : le refresh token de cette session ne permet plus aucun renouvellement.
+     *
+     * <p>Limite assumée du JWT stateless : l'access token déjà émis reste valable jusqu'à son
+     * expiration (15 min au plus). Le client doit le supprimer de son côté.</p>
+     */
+    public void logout(String rawRefreshToken) {
+        refreshTokenService.revokeSessionOf(rawRefreshToken);
+    }
+
     private LoginResponseDTO response(String accessToken, String refreshToken) {
         return new LoginResponseDTO(accessToken, refreshToken, TOKEN_TYPE, jwtService.accessTokenTtl().toSeconds());
     }

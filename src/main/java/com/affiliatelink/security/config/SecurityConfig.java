@@ -60,6 +60,9 @@ public class SecurityConfig {
                         // Le renouvellement se fait justement quand l'access token a expiré :
                         // c'est le refresh token (dans le corps) qui prouve l'identité.
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/refresh").permitAll()
+                        // La déconnexion doit marcher même avec un access token expiré : c'est le
+                        // refresh token (dans le corps) qui désigne la session à révoquer.
+                        .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
                         // Tout le reste exige un access token valide.
                         .anyRequest().authenticated())
                 .build();

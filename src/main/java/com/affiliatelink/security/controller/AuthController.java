@@ -33,6 +33,16 @@ public class AuthController {
         return tokens(authService.refresh(request.refreshToken()));
     }
 
+    /**
+     * Déconnexion : 204 dans tous les cas (token inconnu, déjà révoqué...), pour ne rien
+     * révéler et rester idempotent. Publique : elle doit marcher même si l'access token a expiré.
+     */
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequestDTO request) {
+        authService.logout(request.refreshToken());
+        return ResponseEntity.noContent().build();
+    }
+
     private static ResponseEntity<LoginResponseDTO> tokens(LoginResponseDTO body) {
         return ResponseEntity.ok()
                 // Une réponse contenant des tokens ne doit être gardée par aucun cache (RFC 6749 §5.1).

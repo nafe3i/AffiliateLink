@@ -117,4 +117,25 @@ class RefreshTokenServiceTest {
         assertThatThrownBy(() -> service.consume("stolen")).isInstanceOf(InvalidRefreshTokenException.class);
         verify(repository).revokeFamily(family, NOW);
     }
+
+    @Test
+    void revokeSessionOfShouldRevokeTheTokensFamily() {
+        UUID family = UUID.randomUUID();
+        when(repository.findByTokenHash(RefreshTokenService.hash("raw")))
+                .thenReturn(Optional.of(stored("raw", family, NOW.plus(TTL))));
+
+        service.revokeSessionOf("raw");
+
+        verify(repository).revokeFamily(family, NOW);
+    }
+
+    @Test
+    void revokeSessionOfShouldSilentlyIgnoreUnknownOrMissingToken() {
+        when(repository.findByTokenHash(anyString())).thenReturn(Optional.empty());
+
+        service.revokeSessionOf("unknown");
+        service.revokeSessionOf(null);
+
+        verify(repository, never()).revokeFamily(any(), any());
+    }
 }

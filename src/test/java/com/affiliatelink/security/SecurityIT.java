@@ -253,4 +253,74 @@ class SecurityIT extends AbstractPostgresIT {
                     .isZero();
         }
     }
+
+    @Nested
+    class Logout {
+
+        private org.springframework.test.web.servlet.ResultActions logout(String refreshToken) throws Exception {
+            return mockMvc.perform(post("/api/auth/logout")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"refreshToken\":\"%s\"}".formatted(refreshToken)));
+        }
+
+        @Test
+        void afterLogoutTheRefreshTokenShouldNoLongerRenewTheSession() throws Exception {
+            activeAdvertiser("logout@youcode.ma");
+            String raw = field(login("logout@youcode.ma"), "refreshToken");
+
+            logout(raw).andExpect(status().isNoContent());
+
+            refresh(raw)
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error").value("INVALID_REFRESH_TOKEN"));
+        }
+
+        @Test
+        void logoutShouldRevokeTheWholeSessionIncludingRotatedTokens() throws Exception {
+            activeAdvertiser("chain@youcode.ma");
+            String first = field(login("chain@youcode.ma"), "refreshToken");
+            String current = field(refresh(first).andReturn().getResponse().getContentAsString(), "refreshToken");
+
+            logout(current).andExpect(status().isNoContent());
+
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT count(*) FROM security_refresh_tokens WHERE revoked_at IS NULL", Integer.class))
+                    .isZero();
+        }
+
+        @Test
+        void logoutShouldBeIdempotentAndRevealNothing() throws Exception {
+            activeAdvertiser("twice@youcode.ma");
+            String raw = field(login("twice@youcode.ma"), "refreshToken");
+
+            logout(raw).andExpect(status().isNoContent());
+            logout(raw).andExpect(status().isNoContent());
+            logout("never-issued").andExpect(status().isNoContent());
+        }
+
+        @Test
+        void logoutShouldNotCloseTheUsersOtherSessions() throws Exception {
+            activeAdvertiser("multi@youcode.ma");
+            String laptop = field(login("multi@youcode.ma"), "refreshToken");
+            String phone = field(login("multi@youcode.ma"), "refreshToken");
+
+            logout(laptop).andExpect(status().isNoContent());
+
+            refresh(phone).andExpect(status().isOk());
+        }
+
+        @Test
+        void accessTokenStaysValidUntilItExpiresAfterLogout() throws Exception {
+            // Limite assumée et documentée d'un access token stateless : il ne peut pas être
+            // révoqué ; sa durée de vie courte (15 min) borne le risque.
+            activeAdvertiser("stateless@youcode.ma");
+            String tokens = login("stateless@youcode.ma");
+
+            logout(field(tokens, "refreshToken")).andExpect(status().isNoContent());
+
+            mockMvc.perform(get("/api/offres")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + field(tokens, "accessToken")))
+                    .andExpect(status().isOk());
+        }
+    }
 }
