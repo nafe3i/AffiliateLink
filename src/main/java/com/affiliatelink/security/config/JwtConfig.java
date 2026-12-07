@@ -3,17 +3,14 @@ package com.affiliatelink.security.config;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.util.Base64;
 
 /**
- * Clé de signature et encodeur JWT (HS256 : HMAC + SHA-256, clé symétrique).
- * La même clé signe (ici) et vérifiera (JwtDecoder, US3).
+ * Clé de signature des JWT (HS256 : HMAC + SHA-256, clé symétrique).
+ * La même clé signe les access tokens (JwtService) et les vérifiera (filtre JWT, US3).
  */
 @Configuration
 @EnableConfigurationProperties(JwtProperties.class)
@@ -33,12 +30,5 @@ public class JwtConfig {
             throw new IllegalStateException("JWT_SECRET must decode to at least 32 bytes (256 bits)");
         }
         return new SecretKeySpec(keyBytes, "HmacSHA256");
-    }
-
-    @Bean
-    public JwtEncoder jwtEncoder(SecretKey jwtSecretKey) {
-        return NimbusJwtEncoder.withSecretKey(jwtSecretKey)
-                .algorithm(MacAlgorithm.HS256)
-                .build();
     }
 }
