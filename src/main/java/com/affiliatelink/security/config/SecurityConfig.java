@@ -1,9 +1,11 @@
 package com.affiliatelink.security.config;
 
+import com.affiliatelink.profile.ProfileRole;
 import com.affiliatelink.security.service.JwtService;
 import com.affiliatelink.security.web.JwtAuthenticationFilter;
 import com.affiliatelink.security.web.ProblemDetailAccessDeniedHandler;
 import com.affiliatelink.security.web.ProblemDetailAuthenticationEntryPoint;
+import com.affiliatelink.security.web.SelfOrAdminAuthorizationManager;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
@@ -23,6 +25,10 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    // Noms des rôles sans le préfixe "ROLE_" : hasRole/hasAnyRole l'ajoutent eux-mêmes.
+    private static final String ADMIN = ProfileRole.ADMIN.name();
+    private static final String ADVERTISER = ProfileRole.ADVERTISER.name();
 
     @Bean
     public SecurityFilterChain securityFilterChain(
@@ -63,8 +69,28 @@ public class SecurityConfig {
                         // La déconnexion doit marcher même avec un access token expiré : c'est le
                         // refresh token (dans le corps) qui désigne la session à révoquer.
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
-                        // Tout le reste exige un access token valide.
-                        .anyRequest().authenticated())
+
+                        // --- Autorisation par rôle (US6) ---
+                        // hasRole("ADMIN") vérifie l'autorité "ROLE_ADMIN" posée par le filtre JWT.
+                        // Modération des comptes.
+                        .requestMatchers("/api/admin/**").hasRole(ADMIN)
+                        // Annuaires complets : données personnelles de tous les inscrits.
+                        .requestMatchers(HttpMethod.GET, "/api/advertisers", "/api/publishers").hasRole(ADMIN)
+                        // Une fiche : l'admin, ou le profil lui-même ({id} = son propre id).
+                        .requestMatchers(HttpMethod.GET, "/api/advertisers/{id}", "/api/publishers/{id}")
+                        .access(new SelfOrAdminAuthorizationManager("id"))
+                        // Gestion des offres et campagnes : réservée aux annonceurs.
+                        // (Quelle offre ? -> contrôle de propriété dans le service, US7.)
+                        .requestMatchers(HttpMethod.POST, "/api/offres", "/api/offres/*/campaigns").hasRole(ADVERTISER)
+                        .requestMatchers(HttpMethod.PUT, "/api/offres/*").hasRole(ADVERTISER)
+                        .requestMatchers(HttpMethod.PATCH, "/api/campaigns/*/status").hasRole(ADVERTISER)
+                        // Liste des campagnes : supervision (admin) ou suivi de ses campagnes (advertiser).
+                        .requestMatchers(HttpMethod.GET, "/api/campaigns").hasAnyRole(ADMIN, ADVERTISER)
+                        // Catalogue des offres : tout utilisateur connecté (les publishers le parcourent).
+                        .requestMatchers(HttpMethod.GET, "/api/offres", "/api/offres/*").authenticated()
+
+                        // Refus par défaut : une route oubliée ici est fermée, pas ouverte.
+                        .anyRequest().denyAll())
                 .build();
     }
 }

@@ -323,4 +323,85 @@ class SecurityIT extends AbstractPostgresIT {
                     .andExpect(status().isOk());
         }
     }
+
+    /** US6 : chaque rôle n'accède qu'aux routes prévues ; refus en 403 (identité connue) ou 401 (anonyme). */
+    @Nested
+    class Authorization {
+
+        private ResultActions getAs(String url, String bearer) throws Exception {
+            return mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer));
+        }
+
+        @Test
+        void anonymousOnAnAdminRouteShouldGet401NotA403() throws Exception {
+            mockMvc.perform(patch("/api/admin/profiles/{id}/activate", 1))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error").value("AUTHENTICATION_REQUIRED"));
+        }
+
+        @Test
+        void nonAdminShouldBeForbiddenOnAdminRoutes() throws Exception {
+            mockMvc.perform(patch("/api/admin/profiles/{id}/activate", 1)
+                            .header(HttpHeaders.AUTHORIZATION, bearer(5, ProfileRole.ADVERTISER)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.status").value(403))
+                    .andExpect(jsonPath("$.error").value("ACCESS_DENIED"));
+        }
+
+        @Test
+        void profileDirectoriesShouldBeReservedToAdmin() throws Exception {
+            getAs("/api/advertisers", bearer(5, ProfileRole.ADVERTISER)).andExpect(status().isForbidden());
+            getAs("/api/publishers", bearer(5, ProfileRole.PUBLISHER)).andExpect(status().isForbidden());
+            getAs("/api/advertisers", admin()).andExpect(status().isOk());
+            getAs("/api/publishers", admin()).andExpect(status().isOk());
+        }
+
+        @Test
+        void aProfileShouldReadItsOwnFileButNotSomeoneElses() throws Exception {
+            long id = activeAdvertiser("self@youcode.ma");
+            String self = bearer(id, ProfileRole.ADVERTISER);
+
+            getAs("/api/advertisers/" + id, self).andExpect(status().isOk());
+            getAs("/api/advertisers/" + (id + 1), self)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error").value("ACCESS_DENIED"));
+            getAs("/api/advertisers/" + id, admin()).andExpect(status().isOk());
+        }
+
+        @Test
+        void publisherShouldNotManageOffersOrCampaigns() throws Exception {
+            String publisher = bearer(7, ProfileRole.PUBLISHER);
+
+            mockMvc.perform(post("/api/offres").header(HttpHeaders.AUTHORIZATION, publisher)
+                            .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(patch("/api/campaigns/{id}/status", 1).header(HttpHeaders.AUTHORIZATION, publisher)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
+                    .andExpect(status().isForbidden());
+            getAs("/api/campaigns", publisher).andExpect(status().isForbidden());
+        }
+
+        @Test
+        void adminShouldNotActAsAnAdvertiser() throws Exception {
+            // Refus avant même la validation du corps : l'autorisation passe avant le contrôleur.
+            mockMvc.perform(post("/api/offres").header(HttpHeaders.AUTHORIZATION, admin())
+                            .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void everyRoleShouldBrowseTheOfferCatalog() throws Exception {
+            for (ProfileRole role : ProfileRole.values()) {
+                getAs("/api/offres", bearer(9, role)).andExpect(status().isOk());
+            }
+            getAs("/api/campaigns", bearer(9, ProfileRole.ADVERTISER)).andExpect(status().isOk());
+            getAs("/api/campaigns", admin()).andExpect(status().isOk());
+        }
+
+        @Test
+        void anUnlistedRouteShouldBeDeniedByDefault() throws Exception {
+            getAs("/api/unknown", admin()).andExpect(status().isForbidden());
+        }
+    }
 }
