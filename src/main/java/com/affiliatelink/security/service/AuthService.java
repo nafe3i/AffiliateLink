@@ -1,18 +1,22 @@
 package com.affiliatelink.security.service;
 
+import com.affiliatelink.common.exception.security.InvalidRefreshTokenException;
 import com.affiliatelink.profile.ProfileAuthenticationApi;
 import com.affiliatelink.profile.ProfileCredentials;
 import com.affiliatelink.security.dto.LoginRequestDTO;
 import com.affiliatelink.security.dto.LoginResponseDTO;
+import com.affiliatelink.security.service.RefreshTokenService.ConsumedRefreshToken;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Cas d'usage "se connecter" : vérifie les identifiants puis émet la paire de tokens.
+ * Cas d'usage d'authentification : se connecter et renouveler ses tokens.
  */
 @Service
 public class AuthService {
@@ -39,7 +43,7 @@ public class AuthService {
 
     /**
      * @throws org.springframework.security.authentication.BadCredentialsException e-mail inconnu ou mauvais mot de passe (401)
-     * @throws org.springframework.security.authentication.DisabledException       bon mot de passe, compte PENDING ou SUSPENDED (403)
+     * @throws DisabledException bon mot de passe, compte PENDING ou SUSPENDED (403)
      */
     public LoginResponseDTO login(LoginRequestDTO request) {
         // 1. Jeton "non authentifié" : juste les identifiants reçus, à vérifier.
@@ -53,17 +57,47 @@ public class AuthService {
                 .findCredentialsByEmail(authentication.getName())
                 .orElseThrow(() -> new IllegalStateException("Authenticated profile no longer exists"));
 
-        // 4. Émission de la paire de tokens.
+        // 4. Émission de la paire de tokens : nouvelle session (nouvelle famille de refresh tokens).
         String accessToken = jwtService.generateAccessToken(credentials.id(), credentials.role());
         String refreshToken = refreshTokenService.issue(credentials.id());
 
         log.info("Login succeeded profileId={} role={}", credentials.id(), credentials.role());
+        return response(accessToken, refreshToken);
+    }
 
-        return new LoginResponseDTO(
-                accessToken,
-                refreshToken,
-                TOKEN_TYPE,
-                jwtService.accessTokenTtl().toSeconds()
-        );
+    /**
+     * Renouvelle la paire de tokens à partir d'un refresh token (rotation : l'ancien est révoqué).
+     *
+     * <p>Une seule transaction : consommer l'ancien token et enregistrer le nouveau réussissent
+     * ou échouent ensemble. {@code noRollbackFor} : les révocations faites avant un refus
+     * (réutilisation, compte inactif) doivent rester enregistrées.</p>
+     *
+     * @throws InvalidRefreshTokenException token inconnu, expiré, révoqué ou réutilisé (401)
+     * @throws DisabledException            le compte n'est plus actif, ex. suspendu entre-temps (403)
+     */
+    @Transactional(noRollbackFor = {InvalidRefreshTokenException.class, DisabledException.class})
+    public LoginResponseDTO refresh(String rawRefreshToken) {
+        // 1. Valide et révoque l'ancien token (usage unique).
+        ConsumedRefreshToken consumed = refreshTokenService.consume(rawRefreshToken);
+
+        // 2. Le compte peut avoir changé depuis le login : on relit son état actuel.
+        ProfileCredentials credentials = profileAuthenticationApi.findCredentialsById(consumed.profileId())
+                .orElseThrow(InvalidRefreshTokenException::new);
+        if (!credentials.active()) {
+            // Compte suspendu : on coupe la session, pas seulement ce token.
+            refreshTokenService.revokeFamily(consumed.familyId());
+            throw new DisabledException("Account is not active");
+        }
+
+        // 3. Nouvelle paire, dans la même session ; le rôle est relu (il fait foi, pas l'ancien token).
+        String accessToken = jwtService.generateAccessToken(credentials.id(), credentials.role());
+        String refreshToken = refreshTokenService.issue(credentials.id(), consumed.familyId());
+
+        log.info("Tokens refreshed profileId={}", credentials.id());
+        return response(accessToken, refreshToken);
+    }
+
+    private LoginResponseDTO response(String accessToken, String refreshToken) {
+        return new LoginResponseDTO(accessToken, refreshToken, TOKEN_TYPE, jwtService.accessTokenTtl().toSeconds());
     }
 }

@@ -3,6 +3,7 @@ package com.affiliatelink.security.entity;
 import jakarta.persistence.*;
 
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * Refresh token stocké côté serveur (état) : c'est ce qui le rend révocable,
@@ -23,10 +24,14 @@ public class RefreshToken {
     @Column(name = "token_hash", nullable = false, unique = true, length = 64)
     private String tokenHash;
 
+    // Famille = tous les tokens issus d'une même connexion (login puis rotations successives).
+    @Column(name = "family_id", nullable = false, updatable = false)
+    private UUID familyId;
+
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
-    // null = encore valide ; une date = révoqué à ce moment (garde une trace, utile en US4).
+    // null = encore valide ; une date = révoqué à ce moment (rotation, déconnexion ou réutilisation).
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
@@ -36,9 +41,10 @@ public class RefreshToken {
     protected RefreshToken() {
     }
 
-    public RefreshToken(Long profileId, String tokenHash, Instant createdAt, Instant expiresAt) {
+    public RefreshToken(Long profileId, String tokenHash, UUID familyId, Instant createdAt, Instant expiresAt) {
         this.profileId = profileId;
         this.tokenHash = tokenHash;
+        this.familyId = familyId;
         this.createdAt = createdAt;
         this.expiresAt = expiresAt;
     }
@@ -46,6 +52,10 @@ public class RefreshToken {
     /** Utilisable seulement s'il n'est ni révoqué ni expiré. */
     public boolean isActive(Instant now) {
         return revokedAt == null && now.isBefore(expiresAt);
+    }
+
+    public boolean isRevoked() {
+        return revokedAt != null;
     }
 
     public void revoke(Instant now) {
@@ -60,6 +70,14 @@ public class RefreshToken {
 
     public Long getProfileId() {
         return profileId;
+    }
+
+    public String getTokenHash() {
+        return tokenHash;
+    }
+
+    public UUID getFamilyId() {
+        return familyId;
     }
 
     public Instant getExpiresAt() {

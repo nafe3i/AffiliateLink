@@ -57,7 +57,9 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         // Inscription et connexion : forcément sans token.
                         .requestMatchers(HttpMethod.POST, "/api/advertisers", "/api/publishers").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        // Le renouvellement se fait justement quand l'access token a expiré :
+                        // c'est le refresh token (dans le corps) qui prouve l'identité.
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/refresh").permitAll()
                         // Tout le reste exige un access token valide.
                         .anyRequest().authenticated())
                 .build();

@@ -3,6 +3,7 @@ package com.affiliatelink.security;
 import com.affiliatelink.profile.ProfileRole;
 import com.affiliatelink.security.service.JwtService;
 import com.affiliatelink.support.AbstractPostgresIT;
+import com.jayway.jsonpath.JsonPath;
 import io.jsonwebtoken.Jwts;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -13,11 +14,14 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -45,6 +49,45 @@ class SecurityIT extends AbstractPostgresIT {
 
     protected String bearer(long profileId, ProfileRole role) {
         return "Bearer " + jwtService.generateAccessToken(profileId, role);
+    }
+
+    protected String admin() {
+        return bearer(1_000, ProfileRole.ADMIN);
+    }
+
+    /** Inscrit un advertiser (mot de passe MotDePasse123) et le fait activer par l'admin. */
+    protected long activeAdvertiser(String email) throws Exception {
+        String body = mockMvc.perform(post("/api/advertisers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"MotDePasse123","companyName":"YouCode",
+                                 "sector":"TECH","website":"https://youcode.ma"}
+                                """.formatted(email)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(body, "$.id")).longValue();
+        mockMvc.perform(patch("/api/admin/profiles/{id}/activate", id).header(HttpHeaders.AUTHORIZATION, admin()))
+                .andExpect(status().isOk());
+        return id;
+    }
+
+    /** Login réel : renvoie le JSON de réponse (accessToken, refreshToken...). */
+    protected String login(String email) throws Exception {
+        return mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"MotDePasse123\"}".formatted(email)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    protected ResultActions refresh(String refreshToken) throws Exception {
+        return mockMvc.perform(post("/api/auth/refresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\":\"%s\"}".formatted(refreshToken)));
+    }
+
+    protected static String field(String json, String name) {
+        return JsonPath.read(json, "$." + name);
     }
 
     @Nested
@@ -107,6 +150,107 @@ class SecurityIT extends AbstractPostgresIT {
                             .content("{}"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"));
+        }
+    }
+
+    @Nested
+    class Refresh {
+
+        @Test
+        void refreshShouldIssueANewPairAndTheNewAccessTokenShouldWork() throws Exception {
+            activeAdvertiser("refresh@youcode.ma");
+            String tokens = login("refresh@youcode.ma");
+
+            String renewed = refresh(field(tokens, "refreshToken"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                    .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                    .andExpect(jsonPath("$.expiresIn").value(900))
+                    .andReturn().getResponse().getContentAsString();
+
+            assertThat(field(renewed, "refreshToken")).isNotEqualTo(field(tokens, "refreshToken"));
+            mockMvc.perform(get("/api/offres")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + field(renewed, "accessToken")))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        void refreshTokenShouldBeStoredOnlyAsAHash() throws Exception {
+            activeAdvertiser("hash@youcode.ma");
+            String raw = field(login("hash@youcode.ma"), "refreshToken");
+
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT count(*) FROM security_refresh_tokens WHERE token_hash = ?", Integer.class, raw))
+                    .isZero();
+        }
+
+        @Test
+        void reusingARotatedTokenShouldBeRefusedAndKillTheWholeSession() throws Exception {
+            activeAdvertiser("reuse@youcode.ma");
+            String first = field(login("reuse@youcode.ma"), "refreshToken");
+            String second = field(refresh(first).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(), "refreshToken");
+
+            // Le 1er token, déjà consommé, est présenté une 2e fois (vol probable).
+            refresh(first)
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.error").value("INVALID_REFRESH_TOKEN"));
+
+            // Toute la session est révoquée : même le token légitime le plus récent ne marche plus.
+            refresh(second).andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void reuseInOneSessionShouldNotAffectTheUsersOtherSessions() throws Exception {
+            activeAdvertiser("devices@youcode.ma");
+            String laptop = field(login("devices@youcode.ma"), "refreshToken");
+            String phone = field(login("devices@youcode.ma"), "refreshToken");
+
+            refresh(laptop).andExpect(status().isOk());
+            refresh(laptop).andExpect(status().isUnauthorized()); // réutilisation sur le laptop
+
+            refresh(phone).andExpect(status().isOk());
+        }
+
+        @Test
+        void expiredRefreshTokenShouldBeRefused() throws Exception {
+            activeAdvertiser("expired@youcode.ma");
+            String raw = field(login("expired@youcode.ma"), "refreshToken");
+            jdbcTemplate.update("UPDATE security_refresh_tokens SET expires_at = now() - interval '1 second'");
+
+            refresh(raw)
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error").value("INVALID_REFRESH_TOKEN"));
+        }
+
+        @Test
+        void unknownRefreshTokenShouldBeRefused() throws Exception {
+            refresh("forged-token-value")
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error").value("INVALID_REFRESH_TOKEN"));
+        }
+
+        @Test
+        void missingRefreshTokenShouldBeA400() throws Exception {
+            mockMvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"));
+        }
+
+        @Test
+        void suspendedAccountShouldNotRenewAndItsSessionShouldBeRevoked() throws Exception {
+            long id = activeAdvertiser("suspended@youcode.ma");
+            String raw = field(login("suspended@youcode.ma"), "refreshToken");
+            mockMvc.perform(patch("/api/admin/profiles/{id}/suspend", id).header(HttpHeaders.AUTHORIZATION, admin()))
+                    .andExpect(status().isOk());
+
+            refresh(raw)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error").value("ACCOUNT_NOT_ACTIVE"));
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT count(*) FROM security_refresh_tokens WHERE revoked_at IS NULL", Integer.class))
+                    .isZero();
         }
     }
 }

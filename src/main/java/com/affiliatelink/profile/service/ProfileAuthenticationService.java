@@ -32,6 +32,15 @@ public class ProfileAuthenticationService implements ProfileAuthenticationApi {
         return profileRepository.findByEmail(email).map(this::toCredentials);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ProfileCredentials> findCredentialsById(Long profileId) {
+        if (profileId == null) {
+            return Optional.empty();
+        }
+        return profileRepository.findById(profileId).map(this::toCredentials);
+    }
+
     private ProfileCredentials toCredentials(Profile profile) {
         return new ProfileCredentials(
                 profile.getId(),

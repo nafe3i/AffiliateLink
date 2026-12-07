@@ -7,6 +7,7 @@ import com.affiliatelink.common.exception.profil.EmailRequiredException;
 import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
 import com.affiliatelink.common.exception.profil.StatusCompteExcetion;
 import com.affiliatelink.common.exception.security.InvalidAccessTokenException;
+import com.affiliatelink.common.exception.security.InvalidRefreshTokenException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -140,6 +141,19 @@ public class GlobalExceptionHandler {
         return rejected(
                 "INVALID_TOKEN",
                 "Le token d'accès est invalide ou expiré",
+                HttpStatus.UNAUTHORIZED
+        );
+    }
+
+    // Refresh token inconnu, expiré, révoqué ou réutilisé : une seule réponse,
+    // le client doit se reconnecter (POST /api/auth/login).
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidRefreshToken(
+            InvalidRefreshTokenException exception
+    ) {
+        return rejected(
+                "INVALID_REFRESH_TOKEN",
+                "Le refresh token est invalide, expiré ou révoqué",
                 HttpStatus.UNAUTHORIZED
         );
     }
