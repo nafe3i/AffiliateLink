@@ -6,6 +6,7 @@ import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
 import com.affiliatelink.common.exception.profil.EmailRequiredException;
 import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
 import com.affiliatelink.common.exception.profil.StatusCompteExcetion;
+import com.affiliatelink.common.exception.security.InvalidAccessTokenException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,8 +17,11 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -119,6 +123,55 @@ public class GlobalExceptionHandler {
         return rejected(
                 "ACCOUNT_NOT_ACTIVE",
                 "Le compte n'est pas actif",
+                HttpStatus.FORBIDDEN
+        );
+    }
+
+    // =====================================
+    // AUTHENTIFICATION PAR TOKEN (FILTRE JWT)
+    // =====================================
+
+    // Un token a été envoyé mais il est invalide ou expiré : le client doit le renouveler
+    // (POST /api/auth/refresh) ou se reconnecter.
+    @ExceptionHandler(InvalidAccessTokenException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidAccessToken(
+            InvalidAccessTokenException exception
+    ) {
+        return rejected(
+                "INVALID_TOKEN",
+                "Le token d'accès est invalide ou expiré",
+                HttpStatus.UNAUTHORIZED
+        );
+    }
+
+    // Toute autre absence d'authentification (ex. route protégée appelée sans token).
+    // Les sous-classes plus précises (BadCredentials, Disabled, InvalidAccessToken)
+    // gardent leur propre handler : Spring choisit toujours le type le plus proche.
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ProblemDetail> handleAuthenticationRequired(
+            AuthenticationException exception
+    ) {
+        // Panne technique pendant l'authentification (ex. base indisponible) : c'est une
+        // erreur serveur (500), pas un client non authentifié (401).
+        if (exception instanceof InternalAuthenticationServiceException) {
+            return handleUnexpected(exception);
+        }
+        return rejected(
+                "AUTHENTICATION_REQUIRED",
+                "Une authentification est requise pour accéder à cette ressource",
+                HttpStatus.UNAUTHORIZED
+        );
+    }
+
+    // L'identité est connue mais n'a pas le droit : rôle insuffisant (filtre d'autorisation)
+    // ou ressource qui appartient à quelqu'un d'autre (contrôle de propriété dans un service).
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ProblemDetail> handleAccessDenied(
+            AccessDeniedException exception
+    ) {
+        return rejected(
+                "ACCESS_DENIED",
+                "Vous n'avez pas le droit d'effectuer cette action",
                 HttpStatus.FORBIDDEN
         );
     }

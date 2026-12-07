@@ -142,6 +142,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
+        <!-- Tests de sécurité : MockMvc avec un utilisateur authentifié (with(authentication(...))). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- JWT (JJWT) : api = ce que notre code appelle ; impl + jackson = exécution seulement. -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>

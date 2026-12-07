@@ -1,5 +1,7 @@
 package com.affiliatelink;
 
+import com.affiliatelink.profile.ProfileRole;
+import com.affiliatelink.security.service.JwtService;
 import com.affiliatelink.support.AbstractPostgresIT;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.DisplayName;
@@ -7,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -36,8 +39,27 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
 
+    /** Identifiant arbitraire : le filtre JWT est stateless, il ne relit pas l'admin en base. */
+    private static final long ADMIN_ID = 1_000L;
+
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JwtService jwtService;
+
+    /** En-tête Authorization avec un VRAI access token signé : la requête traverse le vrai filtre JWT. */
+    private String bearer(long profileId, ProfileRole role) {
+        return "Bearer " + jwtService.generateAccessToken(profileId, role);
+    }
+
+    private String admin() {
+        return bearer(ADMIN_ID, ProfileRole.ADMIN);
+    }
+
+    private String advertiser(long advertiserId) {
+        return bearer(advertiserId, ProfileRole.ADVERTISER);
+    }
 
     // =====================================================================
     // Étapes réutilisables (appels HTTP réels)
@@ -55,7 +77,7 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
     private long registerActiveAdvertiser(String email) throws Exception {
         long id = idOf(registerAdvertiser(email).andExpect(status().isCreated()));
         // L'admin active le compte : PENDING -> ACTIVE
-        mockMvc.perform(patch("/api/admin/profiles/{id}/activate", id))
+        mockMvc.perform(patch("/api/admin/profiles/{id}/activate", id).header(HttpHeaders.AUTHORIZATION, admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
         return id;
@@ -63,6 +85,7 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
 
     private long createOffer(long advertiserId, String title, String niche, String tagsJson) throws Exception {
         return idOf(mockMvc.perform(post("/api/offres")
+                        .header(HttpHeaders.AUTHORIZATION, advertiser(advertiserId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"advertiserId":%d,"title":"%s","description":"desc",
@@ -71,9 +94,10 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
                 .andExpect(status().isCreated()));
     }
 
-    private long createCampaign(long offerId, String name) throws Exception {
+    private long createCampaign(long advertiserId, long offerId, String name) throws Exception {
         LocalDate today = LocalDate.now();
         return idOf(mockMvc.perform(post("/api/offres/{id}/campaigns", offerId)
+                        .header(HttpHeaders.AUTHORIZATION, advertiser(advertiserId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"%s","startDate":"%s","endDate":"%s",
@@ -83,8 +107,9 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
                 .andExpect(jsonPath("$.status").value("DRAFT")));
     }
 
-    private ResultActions changeCampaignStatus(long campaignId, String status) throws Exception {
+    private ResultActions changeCampaignStatus(long advertiserId, long campaignId, String status) throws Exception {
         return mockMvc.perform(patch("/api/campaigns/{id}/status", campaignId)
+                .header(HttpHeaders.AUTHORIZATION, advertiser(advertiserId))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"%s\"}".formatted(status)));
     }
@@ -112,7 +137,7 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
                 .andExpect(jsonPath("$.profileStatus").value("PENDING")));
 
         // Then
-        mockMvc.perform(get("/api/advertisers/{id}", id))
+        mockMvc.perform(get("/api/advertisers/{id}", id).header(HttpHeaders.AUTHORIZATION, advertiser(id)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("adv@youcode.ma"))
                 .andExpect(jsonPath("$.companyName").value("YouCode"))
@@ -122,7 +147,7 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
     @Test
     @DisplayName("Un profil inexistant renvoie 404 au format ProblemDetail")
     void unknownProfileShouldReturn404() throws Exception {
-        mockMvc.perform(get("/api/advertisers/{id}", 9_999))
+        mockMvc.perform(get("/api/advertisers/{id}", 9_999).header(HttpHeaders.AUTHORIZATION, admin()))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(404))
@@ -159,10 +184,12 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
                 """;
 
         // When / Then
-        mockMvc.perform(post("/api/offres").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/offres").header(HttpHeaders.AUTHORIZATION, advertiser(9_999))
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content(body.formatted(9_999)))
                 .andExpect(status().isNotFound());
-        mockMvc.perform(post("/api/offres").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/offres").header(HttpHeaders.AUTHORIZATION, advertiser(pendingId))
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content(body.formatted(pendingId)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("ADVERTISER_NOT_ACTIVE"));
@@ -175,30 +202,30 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
         // Given
         long advertiserId = registerActiveAdvertiser("camp@youcode.ma");
         long offerId = createOffer(advertiserId, "Offre Java", "TECH", "[\"Java\"]");
-        long first = createCampaign(offerId, "Campagne 1");
-        long second = createCampaign(offerId, "Campagne 2");
+        long first = createCampaign(advertiserId, offerId, "Campagne 1");
+        long second = createCampaign(advertiserId, offerId, "Campagne 2");
 
         // When : activation de la 1re
-        changeCampaignStatus(first, "ACTIVE").andExpect(status().isNoContent());
+        changeCampaignStatus(advertiserId, first, "ACTIVE").andExpect(status().isNoContent());
 
         // Then
         assertThat(campaignStatus(first)).isEqualTo("ACTIVE");
         assertThat(campaignStatus(second)).isEqualTo("DRAFT");
 
         // When : activation de la 2e -> la 1re passe automatiquement en PAUSED
-        changeCampaignStatus(second, "ACTIVE").andExpect(status().isNoContent());
+        changeCampaignStatus(advertiserId, second, "ACTIVE").andExpect(status().isNoContent());
 
         // Then
         assertThat(campaignStatus(first)).isEqualTo("PAUSED");
         assertThat(campaignStatus(second)).isEqualTo("ACTIVE");
 
         // Et une transition interdite (retour à DRAFT) est refusée en 409
-        changeCampaignStatus(second, "DRAFT")
+        changeCampaignStatus(advertiserId, second, "DRAFT")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("CAMPAGNE_STATUS_CONFLICT"));
 
         // La consultation de l'offre montre les deux campagnes, la plus récente d'abord
-        mockMvc.perform(get("/api/offres/{id}", offerId))
+        mockMvc.perform(get("/api/offres/{id}", offerId).header(HttpHeaders.AUTHORIZATION, advertiser(advertiserId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tags", contains("java")))
                 .andExpect(jsonPath("$.campagnes[0].id").value(second))
@@ -218,6 +245,7 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
 
         // When / Then : tag "java" (3 offres), page 1 de taille 2, tri par titre croissant
         mockMvc.perform(get("/api/offres")
+                        .header(HttpHeaders.AUTHORIZATION, advertiser(advertiserId))
                         .param("tag", "Java")
                         .param("page", "1")
                         .param("size", "2")
@@ -235,7 +263,7 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
                 "SELECT count(*) FROM offre_tags WHERE name = 'java'", Integer.class)).isEqualTo(1);
 
         // Tri interdit -> 400 ProblemDetail
-        mockMvc.perform(get("/api/offres").param("sort", "niche"))
+        mockMvc.perform(get("/api/offres").header(HttpHeaders.AUTHORIZATION, advertiser(advertiserId)).param("sort", "niche"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
     }
@@ -245,13 +273,13 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
     void suspendingAdvertiserShouldPauseItsActiveCampaigns() throws Exception {
         // Given : un advertiser avec 2 offres, chacune avec une campagne ACTIVE
         long advertiserId = registerActiveAdvertiser("susp@youcode.ma");
-        long campaignA = createCampaign(createOffer(advertiserId, "Offre A", "TECH", "[]"), "A");
-        long campaignB = createCampaign(createOffer(advertiserId, "Offre B", "FOOD", "[]"), "B");
-        changeCampaignStatus(campaignA, "ACTIVE").andExpect(status().isNoContent());
-        changeCampaignStatus(campaignB, "ACTIVE").andExpect(status().isNoContent());
+        long campaignA = createCampaign(advertiserId, createOffer(advertiserId, "Offre A", "TECH", "[]"), "A");
+        long campaignB = createCampaign(advertiserId, createOffer(advertiserId, "Offre B", "FOOD", "[]"), "B");
+        changeCampaignStatus(advertiserId, campaignA, "ACTIVE").andExpect(status().isNoContent());
+        changeCampaignStatus(advertiserId, campaignB, "ACTIVE").andExpect(status().isNoContent());
 
         // When : l'admin suspend l'advertiser (ACTIVE -> SUSPENDED)
-        mockMvc.perform(patch("/api/admin/profiles/{id}/suspend", advertiserId))
+        mockMvc.perform(patch("/api/admin/profiles/{id}/suspend", advertiserId).header(HttpHeaders.AUTHORIZATION, admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUSPENDED"));
 
@@ -262,7 +290,7 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
         });
 
         // Et l'advertiser suspendu ne peut plus réactiver une campagne
-        changeCampaignStatus(campaignA, "ACTIVE")
+        changeCampaignStatus(advertiserId, campaignA, "ACTIVE")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("ADVERTISER_NOT_ACTIVE"));
     }

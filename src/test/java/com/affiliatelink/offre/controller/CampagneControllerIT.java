@@ -1,6 +1,9 @@
 package com.affiliatelink.offre.controller;
 
 import com.affiliatelink.security.config.SecurityConfig;
+import com.affiliatelink.profile.ProfileRole;
+import com.affiliatelink.security.service.JwtService;
+import com.affiliatelink.support.WithAccessToken;
 import org.springframework.context.annotation.Import;
 
 import com.affiliatelink.common.exception.offre.CampagneNotFoundException;
@@ -40,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @Import(SecurityConfig.class) // la vraie chaîne de sécurité, pas celle par défaut de Spring Boot
 @WebMvcTest(CampagneController.class)
+@WithAccessToken(role = ProfileRole.ADVERTISER) // identité par défaut des requêtes de cette classe
 class CampagneControllerIT {
 
     private static final String VALID_BODY = """
@@ -49,6 +53,9 @@ class CampagneControllerIT {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean // requis par SecurityConfig (filtre JWT) ; jamais appelé : aucune requête n'a d'en-tête Bearer
+    private JwtService jwtService;
 
     @MockitoBean
     private CampagneService campagneService;

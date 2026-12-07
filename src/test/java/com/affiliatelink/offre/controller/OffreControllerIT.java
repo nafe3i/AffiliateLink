@@ -1,6 +1,9 @@
 package com.affiliatelink.offre.controller;
 
 import com.affiliatelink.security.config.SecurityConfig;
+import com.affiliatelink.profile.ProfileRole;
+import com.affiliatelink.security.service.JwtService;
+import com.affiliatelink.support.WithAccessToken;
 import org.springframework.context.annotation.Import;
 
 import com.affiliatelink.common.domain.Niche;
@@ -47,6 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @Import(SecurityConfig.class) // la vraie chaîne de sécurité, pas celle par défaut de Spring Boot
 @WebMvcTest(OffreController.class)
+@WithAccessToken(role = ProfileRole.ADVERTISER) // identité par défaut des requêtes de cette classe
 class OffreControllerIT {
 
     private static final String VALID_BODY = """
@@ -56,6 +60,9 @@ class OffreControllerIT {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean // requis par SecurityConfig (filtre JWT) ; jamais appelé : aucune requête n'a d'en-tête Bearer
+    private JwtService jwtService;
 
     @MockitoBean
     private OffreService offreService;
