@@ -36,6 +36,7 @@ import static org.mockito.ArgumentMatchers.any;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -59,6 +60,10 @@ class CampagneServiceTest {
     private CampagneMapper campagneMapper;
     @InjectMocks
     private CampagneService campagneService;
+
+    /** Annonceur propriétaire des offres fabriquées par offre(id). */
+    private static final Long OWNER = 1L;
+    private static final Long OTHER_ADVERTISER = 2L;
 
     private static Offre offre(long id) {
         Offre offre = new Offre(1L, "Offre", "Description", "https://example.com", Niche.TECH);
@@ -91,7 +96,7 @@ class CampagneServiceTest {
         TransactionSynchronizationManager.initSynchronization();
         try {
             // When
-            campagneService.changerStatut(22L, CampagneStatus.ACTIVE);
+            campagneService.changerStatut(22L, OWNER, CampagneStatus.ACTIVE);
 
             // Then
             assertEquals(CampagneStatus.PAUSED, previous.getStatus());
@@ -107,7 +112,7 @@ class CampagneServiceTest {
     @Test
     void shouldRejectNullRequestedStatusBeforeDatabaseAccess() {
         assertThrows(CampagneNotValidateException.class,
-                () -> campagneService.changerStatut(22L, null));
+                () -> campagneService.changerStatut(22L, OWNER, null));
         verifyNoInteractions(campagneRepository, offreRepository, profileApi);
     }
 
@@ -116,7 +121,7 @@ class CampagneServiceTest {
         when(campagneRepository.findOffreIdByCampagneId(99L))
                 .thenReturn(Optional.empty());
         assertThrows(CampagneNotFoundException.class,
-                () -> campagneService.changerStatut(99L, CampagneStatus.ACTIVE));
+                () -> campagneService.changerStatut(99L, OWNER, CampagneStatus.ACTIVE));
         verifyNoInteractions(offreRepository, profileApi);
     }
 
@@ -194,7 +199,7 @@ class CampagneServiceTest {
             when(campagneMapper.toResponse(any(Campagne.class))).thenReturn(expected);
 
             // When
-            CampagneResponse result = campagneService.createCampagne(11L, request());
+            CampagneResponse result = campagneService.createCampagne(11L, OWNER, request());
 
             // Then
             assertThat(result).isEqualTo(expected);
@@ -211,7 +216,7 @@ class CampagneServiceTest {
             when(offreRepository.findById(99L)).thenReturn(Optional.empty());
 
             // When / Then
-            assertThatThrownBy(() -> campagneService.createCampagne(99L, request()))
+            assertThatThrownBy(() -> campagneService.createCampagne(99L, OWNER, request()))
                     .isInstanceOf(OffreNotFoundException.class);
             verifyNoInteractions(profileApi);
             verify(campagneRepository, never()).save(any());
@@ -225,7 +230,7 @@ class CampagneServiceTest {
                     .when(profileApi).requiredActiveAdvertiser(1L);
 
             // When / Then
-            assertThatThrownBy(() -> campagneService.createCampagne(11L, request()))
+            assertThatThrownBy(() -> campagneService.createCampagne(11L, OWNER, request()))
                     .isInstanceOf(StatusNotActiveException.class);
             verify(campagneRepository, never()).save(any());
         }
@@ -242,7 +247,7 @@ class CampagneServiceTest {
             givenCampaignInRepository(offre, campagne);
 
             // When
-            campagneService.changerStatut(22L, target);
+            campagneService.changerStatut(22L, OWNER, target);
 
             // Then
             assertThat(campagne.getStatus()).isEqualTo(target);
@@ -258,7 +263,7 @@ class CampagneServiceTest {
             givenCampaignInRepository(offre, campagne);
 
             // When / Then
-            assertThatThrownBy(() -> campagneService.changerStatut(22L, target))
+            assertThatThrownBy(() -> campagneService.changerStatut(22L, OWNER, target))
                     .isInstanceOf(CampagneStatusConflictException.class);
             assertThat(campagne.getStatus()).isEqualTo(initial);
         }
@@ -274,7 +279,7 @@ class CampagneServiceTest {
             givenCampaignInRepository(offre, campagne);
 
             // When / Then
-            assertThatThrownBy(() -> campagneService.changerStatut(22L, CampagneStatus.ACTIVE))
+            assertThatThrownBy(() -> campagneService.changerStatut(22L, OWNER, CampagneStatus.ACTIVE))
                     .isInstanceOf(CampagneStatusConflictException.class)
                     .hasMessageContaining("expirée");
             assertThat(campagne.getStatus()).isEqualTo(CampagneStatus.DRAFT);
@@ -290,7 +295,7 @@ class CampagneServiceTest {
                     .when(profileApi).requiredActiveAdvertiser(1L);
 
             // When / Then
-            assertThatThrownBy(() -> campagneService.changerStatut(22L, CampagneStatus.ACTIVE))
+            assertThatThrownBy(() -> campagneService.changerStatut(22L, OWNER, CampagneStatus.ACTIVE))
                     .isInstanceOf(StatusNotActiveException.class);
             assertThat(campagne.getStatus()).isEqualTo(CampagneStatus.DRAFT);
             verify(campagneRepository, never()).findByOffre_IdAndStatusAndIdNot(any(), any(), any());
@@ -303,7 +308,7 @@ class CampagneServiceTest {
             when(offreRepository.findByIdForUpdate(11L)).thenReturn(Optional.empty());
 
             // When / Then
-            assertThatThrownBy(() -> campagneService.changerStatut(22L, CampagneStatus.PAUSED))
+            assertThatThrownBy(() -> campagneService.changerStatut(22L, OWNER, CampagneStatus.PAUSED))
                     .isInstanceOf(OffreNotFoundException.class);
         }
 
@@ -320,7 +325,7 @@ class CampagneServiceTest {
             when(campagneMapper.toResponse(campagne)).thenReturn(dto);
 
             // When
-            Page<CampagneResponse> result = campagneService.listerCampagnes(null, pageable);
+            Page<CampagneResponse> result = campagneService.listerCampagnes(null, null, pageable);
 
             // Then
             assertThat(result.getContent()).containsExactly(dto);
@@ -335,11 +340,48 @@ class CampagneServiceTest {
                     .thenReturn(Page.empty(pageable));
 
             // When
-            Page<CampagneResponse> result = campagneService.listerCampagnes(CampagneStatus.ACTIVE, pageable);
+            Page<CampagneResponse> result = campagneService.listerCampagnes(null, CampagneStatus.ACTIVE, pageable);
 
             // Then
             assertThat(result).isEmpty();
             verify(campagneRepository, never()).findAll(any(PageRequest.class));
+        }
+
+        // ---------------- propriété (US7) ----------------
+
+        @Test
+        void createCampagneShouldRefuseAnAdvertiserWhoDoesNotOwnTheOffer() {
+            when(offreRepository.findById(11L)).thenReturn(Optional.of(offre(11L)));
+
+            assertThatThrownBy(() -> campagneService.createCampagne(11L, OTHER_ADVERTISER, request()))
+                    .isInstanceOf(AccessDeniedException.class);
+            verify(campagneRepository, never()).save(any());
+        }
+
+        @Test
+        void changerStatutShouldRefuseAnAdvertiserWhoDoesNotOwnTheCampaign() {
+            Offre offre = offre(11L);
+            Campagne campagne = campagne(offre, 22L);
+            when(campagneRepository.findOffreIdByCampagneId(22L)).thenReturn(Optional.of(11L));
+            when(offreRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(offre));
+
+            assertThatThrownBy(() -> campagneService.changerStatut(22L, OTHER_ADVERTISER, CampagneStatus.ACTIVE))
+                    .isInstanceOf(AccessDeniedException.class);
+            assertThat(campagne.getStatus()).isEqualTo(CampagneStatus.DRAFT);
+        }
+
+        @Test
+        void listerCampagnesForAnAdvertiserShouldOnlyQueryItsOwnCampaigns() {
+            PageRequest pageable = PageRequest.of(0, 10);
+            when(campagneRepository.findByOffre_AdvertiserId(OWNER, pageable)).thenReturn(Page.empty(pageable));
+            when(campagneRepository.findByOffre_AdvertiserIdAndStatus(OWNER, CampagneStatus.ACTIVE, pageable))
+                    .thenReturn(Page.empty(pageable));
+
+            campagneService.listerCampagnes(OWNER, null, pageable);
+            campagneService.listerCampagnes(OWNER, CampagneStatus.ACTIVE, pageable);
+
+            verify(campagneRepository, never()).findAll(any(PageRequest.class));
+            verify(campagneRepository, never()).findByStatus(any(), any());
         }
     }
 

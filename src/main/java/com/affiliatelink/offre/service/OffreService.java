@@ -21,6 +21,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -65,18 +66,22 @@ public class OffreService {
     // CREATION D'UNE OFFRE
     // ============================
 
+    /**
+     * @param advertiserId l'annonceur connecté, lu dans l'access token (jamais dans le corps :
+     *                     sinon n'importe qui pourrait créer une offre au nom d'un autre)
+     */
     @Transactional
-    public OffreResponse creerOffre(CreateOffreRequest request) {
+    public OffreResponse creerOffre(Long advertiserId, CreateOffreRequest request) {
 
         log.debug(
                 "Offer creation requested advertiserId={}",
-                request.advertiserId()
+                advertiserId
         );
 
-        profileApi.requiredActiveAdvertiser(request.advertiserId());
+        profileApi.requiredActiveAdvertiser(advertiserId);
 
         Offre offre = new Offre(
-                request.advertiserId(),
+                advertiserId,
                 request.title(),
                 request.description(),
                 request.landingUrl(),
@@ -185,9 +190,13 @@ public class OffreService {
     // MODIFICATION D'UNE OFFRE
     // ============================
 
+    /**
+     * @throws AccessDeniedException l'offre existe mais appartient à un autre annonceur (403)
+     */
     @Transactional
     public OffreResponse modifierOffre(
             Long id,
+            Long advertiserId,
             UpdateOffreRequest request
     ) {
 
@@ -202,6 +211,9 @@ public class OffreService {
                                 "Offre introuvable : " + id
                         )
                 );
+
+        // 404 d'abord (l'offre existe-t-elle ?), puis 403 (est-elle à l'appelant ?).
+        OwnershipGuard.verifierProprietaire(offre, advertiserId);
 
         offre.modifierInformations(
                 request.title(),

@@ -24,6 +24,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -88,9 +89,9 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
                         .header(HttpHeaders.AUTHORIZATION, advertiser(advertiserId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"advertiserId":%d,"title":"%s","description":"desc",
+                                {"title":"%s","description":"desc",
                                  "landingUrl":"https://example.com","niche":"%s","tags":%s}
-                                """.formatted(advertiserId, title, niche, tagsJson)))
+                                """.formatted(title, niche, tagsJson)))
                 .andExpect(status().isCreated()));
     }
 
@@ -179,18 +180,18 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
         // Given
         long pendingId = idOf(registerAdvertiser("pending@youcode.ma").andExpect(status().isCreated()));
         String body = """
-                {"advertiserId":%d,"title":"Offre","landingUrl":"https://example.com",
+                {"title":"Offre","landingUrl":"https://example.com",
                  "niche":"TECH","tags":[]}
                 """;
 
         // When / Then
         mockMvc.perform(post("/api/offres").header(HttpHeaders.AUTHORIZATION, advertiser(9_999))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body.formatted(9_999)))
+                        .content(body))
                 .andExpect(status().isNotFound());
         mockMvc.perform(post("/api/offres").header(HttpHeaders.AUTHORIZATION, advertiser(pendingId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body.formatted(pendingId)))
+                        .content(body))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("ADVERTISER_NOT_ACTIVE"));
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM offre_offres", Integer.class)).isZero();
@@ -293,5 +294,48 @@ class AffiliateLinkEndToEndIT extends AbstractPostgresIT {
         changeCampaignStatus(advertiserId, campaignA, "ACTIVE")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("ADVERTISER_NOT_ACTIVE"));
+    }
+
+    @Test
+    @DisplayName("Propriété : un advertiser ne touche ni aux offres ni aux campagnes d'un autre (403)")
+    void advertiserShouldNotManageAnotherAdvertisersResources() throws Exception {
+        // Given : A possède une offre et une campagne ; B est un autre advertiser actif
+        long ownerId = registerActiveAdvertiser("owner@youcode.ma");
+        long intruderId = registerActiveAdvertiser("intruder@youcode.ma");
+        long offerId = createOffer(ownerId, "Offre de A", "TECH", "[]");
+        long campaignId = createCampaign(ownerId, offerId, "Campagne de A");
+
+        // When / Then : B tente de modifier l'offre, d'y ajouter une campagne, d'activer la campagne
+        mockMvc.perform(put("/api/offres/{id}", offerId).header(HttpHeaders.AUTHORIZATION, advertiser(intruderId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Piratée","landingUrl":"https://evil.example.com","niche":"TECH","tags":[]}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("ACCESS_DENIED"));
+        mockMvc.perform(post("/api/offres/{id}/campaigns", offerId)
+                        .header(HttpHeaders.AUTHORIZATION, advertiser(intruderId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Intruse","startDate":"%s","endDate":"%s",
+                                 "budget":10,"payoutModel":"CPC","payoutValue":1}
+                                """.formatted(LocalDate.now(), LocalDate.now().plusDays(5))))
+                .andExpect(status().isForbidden());
+        changeCampaignStatus(intruderId, campaignId, "ACTIVE").andExpect(status().isForbidden());
+
+        // Rien n'a changé en base
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT title FROM offre_offres WHERE id = ?", String.class, offerId)).isEqualTo("Offre de A");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT status FROM offre_campagnes WHERE id = ?", String.class, campaignId)).isEqualTo("DRAFT");
+
+        // Et chacun ne voit que ses campagnes ; l'admin les voit toutes
+        mockMvc.perform(get("/api/campaigns").header(HttpHeaders.AUTHORIZATION, advertiser(intruderId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mockMvc.perform(get("/api/campaigns").header(HttpHeaders.AUTHORIZATION, advertiser(ownerId)))
+                .andExpect(jsonPath("$.totalElements").value(1));
+        mockMvc.perform(get("/api/campaigns").header(HttpHeaders.AUTHORIZATION, admin()))
+                .andExpect(jsonPath("$.totalElements").value(1));
     }
 }

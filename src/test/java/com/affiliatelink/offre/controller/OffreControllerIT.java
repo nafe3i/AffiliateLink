@@ -30,6 +30,9 @@ import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import com.affiliatelink.offre.dto.UpdateOffreRequest;
+import org.springframework.security.access.AccessDeniedException;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -54,7 +57,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OffreControllerIT {
 
     private static final String VALID_BODY = """
-            {"advertiserId":1,"title":"Offre Java","description":"desc",
+            {"title":"Offre Java","description":"desc",
              "landingUrl":"https://example.com","niche":"TECH","tags":["Java","Spring"]}
             """;
 
@@ -75,7 +78,7 @@ class OffreControllerIT {
     @Test
     void createShouldReturn201WithLocationAndLowercaseTags() throws Exception {
         // Given
-        when(offreService.creerOffre(any(CreateOffreRequest.class))).thenReturn(response());
+        when(offreService.creerOffre(eq(1L), any(CreateOffreRequest.class))).thenReturn(response());
 
         // When / Then
         mockMvc.perform(post("/api/offres")
@@ -100,13 +103,13 @@ class OffreControllerIT {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.fields.tags").exists());
-        verify(offreService, never()).creerOffre(any());
+        verify(offreService, never()).creerOffre(any(), any());
     }
 
     @Test
     void createShouldReturn404WhenAdvertiserDoesNotExist() throws Exception {
         // Given
-        when(offreService.creerOffre(any(CreateOffreRequest.class)))
+        when(offreService.creerOffre(eq(1L), any(CreateOffreRequest.class)))
                 .thenThrow(new ProfileNotFoudException("Advertiser not found : 1"));
 
         // When / Then
@@ -122,7 +125,7 @@ class OffreControllerIT {
     @Test
     void createShouldReturn409WhenAdvertiserIsNotActive() throws Exception {
         // Given
-        when(offreService.creerOffre(any(CreateOffreRequest.class)))
+        when(offreService.creerOffre(eq(1L), any(CreateOffreRequest.class)))
                 .thenThrow(new StatusNotActiveException("Advertiser not active"));
 
         // When / Then
@@ -213,5 +216,38 @@ class OffreControllerIT {
         mockMvc.perform(get("/api/offres").param("niche", "COOKING"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("INVALID_PARAMETER"));
+    }
+
+    @Test
+    void createShouldTakeTheAdvertiserFromTheTokenNotFromTheBody() throws Exception {
+        // Given : un client malveillant glisse l'id d'un autre annonceur dans le corps
+        when(offreService.creerOffre(eq(1L), any(CreateOffreRequest.class))).thenReturn(response());
+        String forged = VALID_BODY.replace("{\"title\"", "{\"advertiserId\":999,\"title\"");
+
+        // When / Then : le champ est ignoré, l'offre est créée pour l'appelant (id 1 du token)
+        mockMvc.perform(post("/api/offres")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(forged))
+                .andExpect(status().isCreated());
+        verify(offreService).creerOffre(eq(1L), any(CreateOffreRequest.class));
+        verify(offreService, never()).creerOffre(eq(999L), any());
+    }
+
+    @Test
+    void updateShouldReturn403WhenCallerDoesNotOwnTheOffer() throws Exception {
+        // Given
+        when(offreService.modifierOffre(eq(10L), eq(1L), any(UpdateOffreRequest.class)))
+                .thenThrow(new AccessDeniedException("Not the owner of this offer"));
+
+        // When / Then
+        mockMvc.perform(put("/api/offres/10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Titre","landingUrl":"https://example.com","niche":"TECH","tags":[]}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("ACCESS_DENIED"));
     }
 }

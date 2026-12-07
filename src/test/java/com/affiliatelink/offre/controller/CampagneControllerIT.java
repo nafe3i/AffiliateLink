@@ -25,6 +25,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -63,7 +68,7 @@ class CampagneControllerIT {
     @Test
     void createShouldReturn201WithDraftCampaign() throws Exception {
         // Given
-        when(campagneService.createCampagne(eq(10L), any(CreateCampagneRequest.class)))
+        when(campagneService.createCampagne(eq(10L), eq(1L), any(CreateCampagneRequest.class)))
                 .thenReturn(new CampagneResponse(20L, 10L, "Campagne été",
                         LocalDate.of(2030, 1, 1), LocalDate.of(2030, 2, 1),
                         new BigDecimal("500.00"), PayoutModel.CPC, new BigDecimal("1.50"),
@@ -93,13 +98,13 @@ class CampagneControllerIT {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.fields.payoutValue").exists());
-        verify(campagneService, never()).createCampagne(any(), any());
+        verify(campagneService, never()).createCampagne(any(), any(), any());
     }
 
     @Test
     void createShouldReturn400WhenDomainRuleIsBroken() throws Exception {
         // Given : règle métier de l'entité (ex. date de fin avant la date de début)
-        when(campagneService.createCampagne(eq(10L), any(CreateCampagneRequest.class)))
+        when(campagneService.createCampagne(eq(10L), eq(1L), any(CreateCampagneRequest.class)))
                 .thenThrow(new CampagneNotValidateException(
                         "La date de fin doit être après la date de début"));
 
@@ -115,7 +120,7 @@ class CampagneControllerIT {
     @Test
     void createShouldReturn404WhenOfferDoesNotExist() throws Exception {
         // Given
-        when(campagneService.createCampagne(eq(99L), any(CreateCampagneRequest.class)))
+        when(campagneService.createCampagne(eq(99L), eq(1L), any(CreateCampagneRequest.class)))
                 .thenThrow(new OffreNotFoundException("Offre introuvable : 99"));
 
         // When / Then
@@ -133,14 +138,14 @@ class CampagneControllerIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"ACTIVE\"}"))
                 .andExpect(status().isNoContent());
-        verify(campagneService).changerStatut(20L, CampagneStatus.ACTIVE);
+        verify(campagneService).changerStatut(20L, 1L, CampagneStatus.ACTIVE);
     }
 
     @Test
     void changeStatusShouldReturn409WhenTransitionIsForbidden() throws Exception {
         // Given
         doThrow(new CampagneStatusConflictException("Impossible d'activer une campagne expirée"))
-                .when(campagneService).changerStatut(20L, CampagneStatus.ACTIVE);
+                .when(campagneService).changerStatut(20L, 1L, CampagneStatus.ACTIVE);
 
         // When / Then
         mockMvc.perform(patch("/api/campaigns/20/status")
@@ -158,7 +163,7 @@ class CampagneControllerIT {
     void changeStatusShouldReturn404WhenCampaignDoesNotExist() throws Exception {
         // Given
         doThrow(new CampagneNotFoundException("Campagne introuvable : 99"))
-                .when(campagneService).changerStatut(99L, CampagneStatus.PAUSED);
+                .when(campagneService).changerStatut(99L, 1L, CampagneStatus.PAUSED);
 
         // When / Then
         mockMvc.perform(patch("/api/campaigns/99/status")
@@ -175,6 +180,42 @@ class CampagneControllerIT {
                         .content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fields.status").exists());
-        verify(campagneService, never()).changerStatut(any(), any());
+        verify(campagneService, never()).changerStatut(any(), any(), any());
+    }
+
+    @Test
+    void changeStatusShouldReturn403WhenCallerDoesNotOwnTheCampaign() throws Exception {
+        // Given : le service détecte que la campagne appartient à un autre annonceur
+        doThrow(new AccessDeniedException("Not the owner of this offer"))
+                .when(campagneService).changerStatut(20L, 1L, CampagneStatus.PAUSED);
+
+        // When / Then
+        mockMvc.perform(patch("/api/campaigns/20/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"PAUSED\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.error").value("ACCESS_DENIED"));
+    }
+
+    @Test
+    void listShouldOnlyAskForTheCallersCampaigns() throws Exception {
+        when(campagneService.listerCampagnes(eq(1L), isNull(), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        mockMvc.perform(get("/api/campaigns")).andExpect(status().isOk());
+
+        verify(campagneService).listerCampagnes(eq(1L), isNull(), any(Pageable.class));
+    }
+
+    @Test
+    @WithAccessToken(profileId = 1000, role = ProfileRole.ADMIN)
+    void listShouldGiveAllCampaignsToAdmin() throws Exception {
+        when(campagneService.listerCampagnes(isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        mockMvc.perform(get("/api/campaigns")).andExpect(status().isOk());
+
+        verify(campagneService).listerCampagnes(isNull(), isNull(), any(Pageable.class));
     }
 }

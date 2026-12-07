@@ -9,6 +9,7 @@ import com.affiliatelink.offre.dto.UpdateOffreRequest;
 import com.affiliatelink.offre.entity.Offre;
 import com.affiliatelink.offre.service.OffreService;
 
+import com.affiliatelink.security.AccessTokenClaims;
 import jakarta.validation.Valid;
 
 import org.springframework.data.domain.Page;
@@ -16,6 +17,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
@@ -34,10 +36,12 @@ public class OffreController {
 
     @PostMapping
     public ResponseEntity<OffreResponse> creerOffre(
+            // Le principal posé par le filtre JWT : l'identité vient du token signé.
+            @AuthenticationPrincipal AccessTokenClaims caller,
             @Valid @RequestBody CreateOffreRequest request
     ) {
 
-        OffreResponse response = offreService.creerOffre(request);
+        OffreResponse response = offreService.creerOffre(caller.profileId(), request);
 
         URI location = URI.create(
                 "/api/offres/" + response.id()
@@ -92,10 +96,11 @@ public class OffreController {
     @PutMapping("/{id}")
     public ResponseEntity<OffreResponse> modifierOffre(
             @PathVariable Long id,
+            @AuthenticationPrincipal AccessTokenClaims caller,
             @Valid @RequestBody UpdateOffreRequest request
     ) {
         return ResponseEntity.ok(
-                offreService.modifierOffre(id, request)
+                offreService.modifierOffre(id, caller.profileId(), request)
         );
     }
 

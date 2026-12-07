@@ -57,7 +57,7 @@ class OffreServiceTest {
 
     private static CreateOffreRequest request(List<String> tags) {
         return new CreateOffreRequest(
-                1L, "Offre Java", "Description", "https://example.com",
+                "Offre Java", "Description", "https://example.com",
                 Niche.TECH, tags);
     }
 
@@ -67,7 +67,7 @@ class OffreServiceTest {
         doThrow(new ProfileNotFoudException("Advertiser not found"))
                 .when(profileApi).requiredActiveAdvertiser(1L);
 
-        assertThrows(ProfileNotFoudException.class, () -> offreService.creerOffre(request));
+        assertThrows(ProfileNotFoudException.class, () -> offreService.creerOffre(1L, request));
         verifyNoInteractions(offreRepository, tagRepository, offreMapping);
     }
 
@@ -77,7 +77,7 @@ class OffreServiceTest {
         doThrow(new StatusNotActiveException("Advertiser not active"))
                 .when(profileApi).requiredActiveAdvertiser(1L);
 
-        assertThrows(StatusNotActiveException.class, () -> offreService.creerOffre(request));
+        assertThrows(StatusNotActiveException.class, () -> offreService.creerOffre(1L, request));
         verifyNoInteractions(offreRepository, tagRepository, offreMapping);
     }
 
@@ -103,7 +103,7 @@ class OffreServiceTest {
         TransactionSynchronizationManager.initSynchronization();
         try {
             // When
-            OffreResponse result = offreService.creerOffre(request);
+            OffreResponse result = offreService.creerOffre(1L, request);
 
             // Then
             assertEquals(expected, result);
@@ -137,7 +137,7 @@ class OffreServiceTest {
 
         TransactionSynchronizationManager.initSynchronization();
         try {
-            offreService.creerOffre(request);
+            offreService.creerOffre(1L, request);
             ArgumentCaptor<Offre> captor = ArgumentCaptor.forClass(Offre.class);
             verify(offreRepository).saveAndFlush(captor.capture());
             assertTrue(captor.getValue().getTags().contains(existingTag));
@@ -229,7 +229,7 @@ class OffreServiceTest {
         TransactionSynchronizationManager.initSynchronization();
         try {
             // When
-            offreService.modifierOffre(9L, request);
+            offreService.modifierOffre(9L, 1L, request);
 
             // Then
             assertEquals("Nouveau titre", offre.getTitle());
@@ -253,7 +253,22 @@ class OffreServiceTest {
 
         // When / Then
         assertThrows(com.affiliatelink.common.exception.offre.OffreNotFoundException.class,
-                () -> offreService.modifierOffre(99L, request));
+                () -> offreService.modifierOffre(99L, 1L, request));
+        verifyNoInteractions(tagRepository);
+    }
+
+    @Test
+    void modifierOffreShouldRefuseAnAdvertiserWhoDoesNotOwnTheOffer() {
+        // Given : l'offre 9 appartient à l'annonceur 1, l'appelant est l'annonceur 2
+        Offre offre = new Offre(1L, "Titre", null, "https://example.com", Niche.TECH);
+        when(offreRepository.findById(9L)).thenReturn(Optional.of(offre));
+        var request = new com.affiliatelink.offre.dto.UpdateOffreRequest(
+                "Piraté", null, "https://evil.example.com", Niche.TECH, List.of());
+
+        // When / Then : 403, et l'offre n'a pas bougé
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> offreService.modifierOffre(9L, 2L, request));
+        assertEquals("Titre", offre.getTitle());
         verifyNoInteractions(tagRepository);
     }
 }
