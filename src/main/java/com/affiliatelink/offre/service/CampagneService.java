@@ -58,9 +58,14 @@ public class CampagneService implements OfferApi {
     // CREATION D'UNE CAMPAGNE
     // =====================================
 
+    /**
+     * @param advertiserId l'annonceur connecté (access token) : il doit posséder l'offre
+     * @throws org.springframework.security.access.AccessDeniedException offre d'un autre annonceur (403)
+     */
     @Transactional
     public CampagneResponse createCampagne(
             Long offreId,
+            Long advertiserId,
             CreateCampagneRequest request
     ) {
 
@@ -75,6 +80,8 @@ public class CampagneService implements OfferApi {
                                 "Offre introuvable : " + offreId
                         )
                 );
+
+        OwnershipGuard.verifierProprietaire(offre, advertiserId);
 
         profileApi.requiredActiveAdvertiser(
                 offre.getAdvertiserId()
@@ -115,9 +122,14 @@ public class CampagneService implements OfferApi {
     // CHANGEMENT DU STATUT D'UNE CAMPAGNE
     // =====================================
 
+    /**
+     * @param advertiserId l'annonceur connecté : il doit posséder l'offre de la campagne
+     * @throws org.springframework.security.access.AccessDeniedException campagne d'un autre annonceur (403)
+     */
     @Transactional
     public void changerStatut(
             Long campagneId,
+            Long advertiserId,
             CampagneStatus nouveauStatut
     ) {
 
@@ -151,6 +163,9 @@ public class CampagneService implements OfferApi {
                                 "Offre introuvable : " + offreId
                         )
                 );
+
+        // Contrôle fait sur l'offre verrouillée : son propriétaire ne peut pas changer entre-temps.
+        OwnershipGuard.verifierProprietaire(offre, advertiserId);
 
         Campagne campagne = campagneRepository
                 .findById(campagneId)
@@ -235,8 +250,13 @@ public class CampagneService implements OfferApi {
     // LISTER LES CAMPAGNES
     // =====================================
 
+    /**
+     * @param advertiserId {@code null} : toutes les campagnes (administrateur) ;
+     *                     sinon seulement celles des offres de cet annonceur
+     */
     @Transactional(readOnly = true)
     public Page<CampagneResponse> listerCampagnes(
+            Long advertiserId,
             CampagneStatus status,
             Pageable pageable
     ) {
@@ -250,7 +270,15 @@ public class CampagneService implements OfferApi {
 
         Page<Campagne> campagnes;
 
-        if (status == null) {
+        if (advertiserId != null) {
+
+            // Filtre de propriété appliqué dans la requête SQL : la pagination
+            // et le total ne comptent que les campagnes de l'annonceur.
+            campagnes = status == null
+                    ? campagneRepository.findByOffre_AdvertiserId(advertiserId, pageable)
+                    : campagneRepository.findByOffre_AdvertiserIdAndStatus(advertiserId, status, pageable);
+
+        } else if (status == null) {
 
             campagnes = campagneRepository.findAll(pageable);
 

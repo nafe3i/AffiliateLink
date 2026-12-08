@@ -42,6 +42,18 @@ public interface CampagneRepository
             @Param("campagneId") Long campagneId
     );
 
+    // Campagnes d'un annonceur (liste paginée, propriété US7)
+    Page<Campagne> findByOffre_AdvertiserId(
+            Long advertiserId,
+            Pageable pageable
+    );
+
+    Page<Campagne> findByOffre_AdvertiserIdAndStatus(
+            Long advertiserId,
+            CampagneStatus status,
+            Pageable pageable
+    );
+
     // 4. Trouver les campagnes d'un annonceur par statut
     List<Campagne> findByOffre_AdvertiserIdAndStatus(
             Long advertiserId,

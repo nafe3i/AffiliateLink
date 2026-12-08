@@ -22,9 +22,11 @@ public final class DatabaseCleaner {
                     offre_tags,
                     offre_offres,
                     profile_publishers,
+                    profile_admins,
                     profile_advertisers,
                     profile_profiles,
-                    event_publication
+                    event_publication,
+                    security_refresh_tokens
                 RESTART IDENTITY CASCADE
                 """);
     }

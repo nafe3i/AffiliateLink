@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Crée le compte administrateur au démarrage, à partir de ADMIN_EMAIL et ADMIN_PASSWORD.
  * Aucun secret dans le dépôt ; si les variables sont absentes, aucun admin n'est créé.
- * Idempotent : ne fait rien si l'e-mail existe déjà. Ne logge jamais l'e-mail (loi 09-08).
+ * Idempotent : ne fait rien si l'admin existe déjà ; refuse un e-mail pris par un autre profil. Ne logge jamais l'e-mail (loi 09-08).
  */
 @Component
 public class AdminInitializer implements ApplicationRunner {
@@ -49,8 +49,14 @@ public class AdminInitializer implements ApplicationRunner {
             log.warn("ADMIN_EMAIL or ADMIN_PASSWORD not set: no admin account created");
             return;
         }
-        if (profileRepository.existsByEmail(adminEmail)) {
+        if (adminRepository.existsByEmail(adminEmail)) {
             log.debug("Admin account already present");
+            return;
+        }
+        // L'e-mail est déjà pris par un advertiser ou un publisher : on ne le promeut pas
+        // en admin (élévation de privilèges) et on signale la mauvaise configuration.
+        if (profileRepository.existsByEmail(adminEmail)) {
+            log.warn("ADMIN_EMAIL is already used by a non-admin profile: no admin account created");
             return;
         }
         Admin admin = new Admin(adminEmail, passwordEncoder.encode(adminPassword));

@@ -85,6 +85,11 @@ public class Offre {
         return advertiserId;
     }
 
+    /** Propriété de l'offre : l'annonceur qui l'a créée est le seul à pouvoir la gérer. */
+    public boolean appartientA(Long candidateAdvertiserId) {
+        return advertiserId.equals(candidateAdvertiserId);
+    }
+
     public String getTitle() {
         return title;
     }

@@ -1,6 +1,9 @@
 package com.affiliatelink.profile.controller;
 
 import com.affiliatelink.security.config.SecurityConfig;
+import com.affiliatelink.profile.ProfileRole;
+import com.affiliatelink.security.service.JwtService;
+import com.affiliatelink.support.WithAccessToken;
 import org.springframework.context.annotation.Import;
 
 import com.affiliatelink.common.domain.Niche;
@@ -33,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @Import(SecurityConfig.class) // la vraie chaîne de sécurité, pas celle par défaut de Spring Boot
 @WebMvcTest(PublisherContoller.class)
+@WithAccessToken(role = ProfileRole.ADMIN) // identité par défaut des requêtes de cette classe
 class PublisherControllerIT {
 
     private static final String VALID_BODY = """
@@ -42,6 +46,9 @@ class PublisherControllerIT {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean // requis par SecurityConfig (filtre JWT) ; jamais appelé : aucune requête n'a d'en-tête Bearer
+    private JwtService jwtService;
 
     @MockitoBean
     private PublisherService publisherService;

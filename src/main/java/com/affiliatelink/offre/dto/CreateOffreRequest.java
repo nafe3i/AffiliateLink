@@ -7,10 +7,6 @@ import java.util.List;
 
 public record CreateOffreRequest(
 
-        @NotNull
-        @Positive
-        Long advertiserId,
-
         @NotBlank
         @Size(max = 255)
         String title,
@@ -29,4 +25,4 @@ public record CreateOffreRequest(
         List<@NotBlank String> tags
 
 ) {
-}
+}

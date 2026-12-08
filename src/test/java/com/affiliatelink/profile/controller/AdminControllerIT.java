@@ -1,6 +1,9 @@
 package com.affiliatelink.profile.controller;
 
 import com.affiliatelink.security.config.SecurityConfig;
+import com.affiliatelink.profile.ProfileRole;
+import com.affiliatelink.security.service.JwtService;
+import com.affiliatelink.support.WithAccessToken;
 import org.springframework.context.annotation.Import;
 
 import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
@@ -29,10 +32,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @Import(SecurityConfig.class) // la vraie chaîne de sécurité, pas celle par défaut de Spring Boot
 @WebMvcTest(AdminController.class)
+@WithAccessToken(role = ProfileRole.ADMIN) // identité par défaut des requêtes de cette classe
 class AdminControllerIT {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean // requis par SecurityConfig (filtre JWT) ; jamais appelé : aucune requête n'a d'en-tête Bearer
+    private JwtService jwtService;
 
     @MockitoBean
     private ProfileService profileService;

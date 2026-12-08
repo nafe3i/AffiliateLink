@@ -14,4 +14,10 @@ public interface ProfileAuthenticationApi {
      *         (401 générique, sans révéler que l'e-mail n'existe pas).
      */
     Optional<ProfileCredentials> findCredentialsByEmail(String email);
+
+    /**
+     * Relit un profil par son identifiant (claim "sub") : utilisé au renouvellement des tokens
+     * pour vérifier que le compte est toujours actif.
+     */
+    Optional<ProfileCredentials> findCredentialsById(Long profileId);
 }
