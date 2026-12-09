@@ -2,7 +2,7 @@ package com.affiliatelink.profile.service;
 
 
 import com.affiliatelink.common.domain.Niche;
-import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
+import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
 import com.affiliatelink.profile.ProfileSuspended;
 import com.affiliatelink.profile.dto.ProfileDTO;
 import com.affiliatelink.profile.entity.Advertiser;
@@ -126,7 +126,7 @@ class ProfileServiceTest {
     }
 
     @Test
-    @DisplayName("Un profil absent provoque ProfileNotFoudException sans événement")
+    @DisplayName("Un profil absent provoque ProfileNotFoundException sans événement")
     void shouldThrowWhenProfileNotFound() {
         // GIVEN
         Long absentId = 99L;
@@ -134,7 +134,7 @@ class ProfileServiceTest {
 
         // WHEN / THEN
         Assertions.assertThrows(
-                ProfileNotFoudException.class,
+                ProfileNotFoundException.class,
                 () -> profileService.suspendProfile(absentId)
         );
         Mockito.verifyNoInteractions(applicationEventPublisher);

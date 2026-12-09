@@ -13,7 +13,7 @@ import com.affiliatelink.offre.repository.OffreRepository;
 import com.affiliatelink.profile.ProfileApi;
 import com.affiliatelink.common.exception.offre.CampagneStatusConflictException;
 import com.affiliatelink.common.exception.offre.OffreNotFoundException;
-import com.affiliatelink.common.exception.offre.StatusNotActiveException;
+import com.affiliatelink.common.exception.profil.AdvertiserNotActiveException;
 import com.affiliatelink.offre.CampaignInfo;
 import com.affiliatelink.offre.dto.CampagneResponse;
 import com.affiliatelink.offre.dto.CreateCampagneRequest;
@@ -226,12 +226,12 @@ class CampagneServiceTest {
         void createCampagneShouldFailWhenAdvertiserIsNotActive() {
             // Given
             when(offreRepository.findById(11L)).thenReturn(Optional.of(offre(11L)));
-            doThrow(new StatusNotActiveException("Advertiser not active"))
+            doThrow(new AdvertiserNotActiveException("Advertiser not active"))
                     .when(profileApi).requiredActiveAdvertiser(1L);
 
             // When / Then
             assertThatThrownBy(() -> campagneService.createCampagne(11L, OWNER, request()))
-                    .isInstanceOf(StatusNotActiveException.class);
+                    .isInstanceOf(AdvertiserNotActiveException.class);
             verify(campagneRepository, never()).save(any());
         }
 
@@ -291,12 +291,12 @@ class CampagneServiceTest {
             Offre offre = offre(11L);
             Campagne campagne = campagne(offre, 22L);
             givenCampaignInRepository(offre, campagne);
-            doThrow(new StatusNotActiveException("Advertiser not active"))
+            doThrow(new AdvertiserNotActiveException("Advertiser not active"))
                     .when(profileApi).requiredActiveAdvertiser(1L);
 
             // When / Then
             assertThatThrownBy(() -> campagneService.changerStatut(22L, OWNER, CampagneStatus.ACTIVE))
-                    .isInstanceOf(StatusNotActiveException.class);
+                    .isInstanceOf(AdvertiserNotActiveException.class);
             assertThat(campagne.getStatus()).isEqualTo(CampagneStatus.DRAFT);
             verify(campagneRepository, never()).findByOffre_IdAndStatusAndIdNot(any(), any(), any());
         }

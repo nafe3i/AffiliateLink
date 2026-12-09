@@ -2,8 +2,8 @@
 package com.affiliatelink.profile.service;
 
 import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
-import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
-import com.affiliatelink.common.exception.offre.StatusNotActiveException;
+import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
+import com.affiliatelink.common.exception.profil.AdvertiserNotActiveException;
 
 import com.affiliatelink.profile.ProfileApi;
 import com.affiliatelink.profile.dto.advertiserDto.AdvetiserResponseDTO;
@@ -127,7 +127,7 @@ public class AdvertiserService implements ProfileApi {
         );
 
         if (idAdvertiser == null || idAdvertiser <= 0) {
-            throw new ProfileNotFoudException(
+            throw new ProfileNotFoundException(
                     "Advertiser not found : " + idAdvertiser
             );
         }
@@ -135,7 +135,7 @@ public class AdvertiserService implements ProfileApi {
         Advertiser advertiser = advertiserRepository
                 .findById(idAdvertiser)
                 .orElseThrow(() ->
-                        new ProfileNotFoudException(
+                        new ProfileNotFoundException(
                                 "Advertiser not found : " + idAdvertiser
                         )
                 );
@@ -165,7 +165,7 @@ public class AdvertiserService implements ProfileApi {
         );
 
         if (advertiserId == null || advertiserId <= 0) {
-            throw new ProfileNotFoudException(
+            throw new ProfileNotFoundException(
                     "Advertiser not found : " + advertiserId
             );
         }
@@ -173,13 +173,13 @@ public class AdvertiserService implements ProfileApi {
         Advertiser advertiser = advertiserRepository
                 .findById(advertiserId)
                 .orElseThrow(() ->
-                        new ProfileNotFoudException(
+                        new ProfileNotFoundException(
                                 "Advertiser not found : " + advertiserId
                         )
                 );
 
         if (advertiser.getStatus() != ProfileStatus.ACTIVE) {
-            throw new StatusNotActiveException(
+            throw new AdvertiserNotActiveException(
                     "Advertiser not active"
             );
         }

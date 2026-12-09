@@ -1,7 +1,7 @@
 
 package com.affiliatelink.profile.service;
 
-import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
+import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
 import com.affiliatelink.profile.ProfileRole;
 import com.affiliatelink.profile.ProfileSuspended;
 import com.affiliatelink.profile.dto.ProfileDTO;
@@ -40,7 +40,7 @@ public class ProfileService {
     // Deux operations explicites plutot qu'une bascule : le client exprime son
     // intention, et rejouer la meme requete ne remet pas le compte dans l'etat
     // precedent. Une transition impossible (ex. suspendre un compte deja suspendu)
-    // leve StatusCompteExcetion depuis l'entite.
+    // leve ProfileStatusConflictException depuis l'entite.
 
     @Transactional
     public ProfileDTO activateProfile(Long idProfile) {
@@ -107,7 +107,7 @@ public class ProfileService {
     private Profile findProfile(Long idProfile) {
         return profileRepository.findById(idProfile)
                 .orElseThrow(() ->
-                        new ProfileNotFoudException(
+                        new ProfileNotFoundException(
                                 "Profile not found : " + idProfile
                         )
                 );

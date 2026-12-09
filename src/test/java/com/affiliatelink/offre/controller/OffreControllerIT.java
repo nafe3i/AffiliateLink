@@ -8,8 +8,8 @@ import org.springframework.context.annotation.Import;
 
 import com.affiliatelink.common.domain.Niche;
 import com.affiliatelink.common.exception.offre.OffreNotFoundException;
-import com.affiliatelink.common.exception.offre.StatusNotActiveException;
-import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
+import com.affiliatelink.common.exception.profil.AdvertiserNotActiveException;
+import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
 import com.affiliatelink.offre.dto.CreateOffreRequest;
 import com.affiliatelink.offre.dto.OffreResponse;
 import com.affiliatelink.offre.service.OffreService;
@@ -110,7 +110,7 @@ class OffreControllerIT {
     void createShouldReturn404WhenAdvertiserDoesNotExist() throws Exception {
         // Given
         when(offreService.creerOffre(eq(1L), any(CreateOffreRequest.class)))
-                .thenThrow(new ProfileNotFoudException("Advertiser not found : 1"));
+                .thenThrow(new ProfileNotFoundException("Advertiser not found : 1"));
 
         // When / Then
         mockMvc.perform(post("/api/offres")
@@ -126,7 +126,7 @@ class OffreControllerIT {
     void createShouldReturn409WhenAdvertiserIsNotActive() throws Exception {
         // Given
         when(offreService.creerOffre(eq(1L), any(CreateOffreRequest.class)))
-                .thenThrow(new StatusNotActiveException("Advertiser not active"));
+                .thenThrow(new AdvertiserNotActiveException("Advertiser not active"));
 
         // When / Then
         mockMvc.perform(post("/api/offres")

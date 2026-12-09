@@ -1,8 +1,8 @@
 package com.affiliatelink.profile.service;
 
-import com.affiliatelink.common.exception.offre.StatusNotActiveException;
+import com.affiliatelink.common.exception.profil.AdvertiserNotActiveException;
 import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
-import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
+import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
 import com.affiliatelink.profile.dto.advertiserDto.AdvetiserResponseDTO;
 import com.affiliatelink.profile.dto.advertiserDto.CreateAdvertiserRequestDto;
 import com.affiliatelink.profile.entity.Advertiser;
@@ -113,7 +113,7 @@ class AdvertiserServiceTest {
     @DisplayName("Un Advertiser inexistant ne peut pas être consulté")
     void shouldThrowWhenAdvertiserNotFound() {
         when(advertiserRepository.findById(99L)).thenReturn(Optional.empty());
-        assertThrows(ProfileNotFoudException.class, () -> advertiserService.getAdvertiser(99L));
+        assertThrows(ProfileNotFoundException.class, () -> advertiserService.getAdvertiser(99L));
         verifyNoInteractions(advertiserMapper);
     }
 
@@ -121,7 +121,7 @@ class AdvertiserServiceTest {
     @NullSource
     @ValueSource(longs = {0L, -1L})
     void shouldRejectInvalidAdvertiserIdForLookup(Long id) {
-        assertThrows(ProfileNotFoudException.class, () -> advertiserService.getAdvertiser(id));
+        assertThrows(ProfileNotFoundException.class, () -> advertiserService.getAdvertiser(id));
         verifyNoInteractions(advertiserRepository, advertiserMapper);
     }
 
@@ -144,14 +144,14 @@ class AdvertiserServiceTest {
             advertiser.suspend();
         }
         when(advertiserRepository.findById(11L)).thenReturn(Optional.of(advertiser));
-        assertThrows(StatusNotActiveException.class,
+        assertThrows(AdvertiserNotActiveException.class,
                 () -> advertiserService.requiredActiveAdvertiser(11L));
     }
 
     @Test
     void shouldRejectUnknownAdvertiserForActiveCheck() {
         when(advertiserRepository.findById(99L)).thenReturn(Optional.empty());
-        assertThrows(ProfileNotFoudException.class,
+        assertThrows(ProfileNotFoundException.class,
                 () -> advertiserService.requiredActiveAdvertiser(99L));
     }
 
@@ -159,7 +159,7 @@ class AdvertiserServiceTest {
     @NullSource
     @ValueSource(longs = {0L, -1L})
     void shouldRejectInvalidAdvertiserIdForActiveCheck(Long id) {
-        assertThrows(ProfileNotFoudException.class,
+        assertThrows(ProfileNotFoundException.class,
                 () -> advertiserService.requiredActiveAdvertiser(id));
         verifyNoInteractions(advertiserRepository);
     }

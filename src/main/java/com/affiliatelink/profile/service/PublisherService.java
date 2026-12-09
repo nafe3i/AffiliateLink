@@ -2,7 +2,7 @@
 package com.affiliatelink.profile.service;
 
 import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
-import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
+import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
 
 import com.affiliatelink.profile.dto.publisherDto.CreatePublisherRequestDTO;
 import com.affiliatelink.profile.dto.publisherDto.PublisherResponseDTO;
@@ -133,7 +133,7 @@ public class PublisherService {
         );
 
         if (idPublisher == null || idPublisher <= 0) {
-            throw new ProfileNotFoudException(
+            throw new ProfileNotFoundException(
                     "Publisher not found : " + idPublisher
             );
         }
@@ -141,7 +141,7 @@ public class PublisherService {
         Publisher publisher = publisherRepository
                 .findById(idPublisher)
                 .orElseThrow(() ->
-                        new ProfileNotFoudException(
+                        new ProfileNotFoundException(
                                 "Publisher not found : " + idPublisher
                         )
                 );

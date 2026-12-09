@@ -1,7 +1,7 @@
 package com.affiliatelink.profile.entity;
 
 import com.affiliatelink.common.exception.profil.EmailRequiredException;
-import com.affiliatelink.common.exception.profil.StatusCompteExcetion;
+import com.affiliatelink.common.exception.profil.ProfileStatusConflictException;
 import com.affiliatelink.profile.ProfileRole;
 import com.affiliatelink.profile.entity.enums.ProfileStatus;
 import jakarta.persistence.*;
@@ -80,7 +80,7 @@ public abstract class Profile {
     public void activate() {
         if (status != ProfileStatus.PENDING
                 && status != ProfileStatus.SUSPENDED) {
-            throw new StatusCompteExcetion(
+            throw new ProfileStatusConflictException(
                     "Activation impossible depuis " + status
             );
         }
@@ -90,7 +90,7 @@ public abstract class Profile {
 
     public void suspend() {
         if (status != ProfileStatus.ACTIVE) {
-            throw new StatusCompteExcetion(
+            throw new ProfileStatusConflictException(
                     "Suspension impossible depuis " + status
             );
         }

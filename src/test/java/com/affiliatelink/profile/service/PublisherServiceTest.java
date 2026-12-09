@@ -2,7 +2,7 @@ package com.affiliatelink.profile.service;
 
 import com.affiliatelink.common.domain.Niche;
 import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
-import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
+import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
 import com.affiliatelink.profile.dto.publisherDto.CreatePublisherRequestDTO;
 import com.affiliatelink.profile.dto.publisherDto.PublisherResponseDTO;
 import com.affiliatelink.profile.entity.Publisher;
@@ -98,7 +98,7 @@ class PublisherServiceTest {
     @Test
     void shouldThrowWhenPublisherNotFound() {
         when(publisherRepository.findById(99L)).thenReturn(Optional.empty());
-        assertThrows(ProfileNotFoudException.class, () -> publisherService.getPublisher(99L));
+        assertThrows(ProfileNotFoundException.class, () -> publisherService.getPublisher(99L));
         verifyNoInteractions(publisherMapper);
     }
 
@@ -106,7 +106,7 @@ class PublisherServiceTest {
     @NullSource
     @ValueSource(longs = {0L, -1L})
     void shouldRejectInvalidPublisherId(Long id) {
-        assertThrows(ProfileNotFoudException.class, () -> publisherService.getPublisher(id));
+        assertThrows(ProfileNotFoundException.class, () -> publisherService.getPublisher(id));
         verifyNoInteractions(publisherRepository, publisherMapper);
     }
 }

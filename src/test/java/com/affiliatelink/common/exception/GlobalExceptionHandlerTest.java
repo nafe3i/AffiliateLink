@@ -5,12 +5,12 @@ import com.affiliatelink.common.exception.offre.CampagneNotValidateException;
 import com.affiliatelink.common.exception.offre.CampagneStatusConflictException;
 import com.affiliatelink.common.exception.offre.OffreNotFoundException;
 import com.affiliatelink.common.exception.offre.OffreNotValideException;
-import com.affiliatelink.common.exception.offre.StatusNotActiveException;
+import com.affiliatelink.common.exception.profil.AdvertiserNotActiveException;
 import com.affiliatelink.common.exception.offre.TagInvalideException;
 import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
 import com.affiliatelink.common.exception.profil.EmailRequiredException;
-import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
-import com.affiliatelink.common.exception.profil.StatusCompteExcetion;
+import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
+import com.affiliatelink.common.exception.profil.ProfileStatusConflictException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -52,13 +52,13 @@ class GlobalExceptionHandlerTest {
     static Stream<Arguments> businessExceptions() {
         return Stream.of(
                 // Introuvable -> 404
-                Arguments.of(sup(() -> new ProfileNotFoudException("x")), 404, "PROFILE_NOT_FOUND"),
+                Arguments.of(sup(() -> new ProfileNotFoundException("x")), 404, "PROFILE_NOT_FOUND"),
                 Arguments.of(sup(() -> new OffreNotFoundException("x")), 404, "OFFRE_NOT_FOUND"),
                 Arguments.of(sup(() -> new CampagneNotFoundException("x")), 404, "CAMPAGNE_NOT_FOUND"),
                 // Conflit avec l'état actuel -> 409
                 Arguments.of(sup(() -> new EmailAlreadyExistsException("x")), 409, "EMAIL_ALREADY_EXISTS"),
-                Arguments.of(sup(() -> new StatusCompteExcetion("x")), 409, "PROFILE_STATUS_INVALID"),
-                Arguments.of(sup(() -> new StatusNotActiveException("x")), 409, "ADVERTISER_NOT_ACTIVE"),
+                Arguments.of(sup(() -> new ProfileStatusConflictException("x")), 409, "PROFILE_STATUS_INVALID"),
+                Arguments.of(sup(() -> new AdvertiserNotActiveException("x")), 409, "ADVERTISER_NOT_ACTIVE"),
                 Arguments.of(sup(() -> new CampagneStatusConflictException("x")), 409, "CAMPAGNE_STATUS_CONFLICT"),
                 // Donnée invalide -> 400
                 Arguments.of(sup(() -> new EmailRequiredException("x")), 400, "EMAIL_REQUIRED"),

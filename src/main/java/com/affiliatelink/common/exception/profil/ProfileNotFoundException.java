@@ -5,9 +5,9 @@ import com.affiliatelink.common.exception.ResourceNotFoundException;
 /**
  * Profil introuvable (404).
  */
-public class ProfileNotFoudException extends ResourceNotFoundException {
+public class ProfileNotFoundException extends ResourceNotFoundException {
 
-    public ProfileNotFoudException(String message) {
+    public ProfileNotFoundException(String message) {
         super("PROFILE_NOT_FOUND", message);
     }
 }

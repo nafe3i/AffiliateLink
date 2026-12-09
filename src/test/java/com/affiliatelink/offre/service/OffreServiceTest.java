@@ -2,8 +2,8 @@ package com.affiliatelink.offre.service;
 
 import com.affiliatelink.common.domain.Niche;
 import com.affiliatelink.common.exception.offre.OffreNotFoundException;
-import com.affiliatelink.common.exception.offre.StatusNotActiveException;
-import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
+import com.affiliatelink.common.exception.profil.AdvertiserNotActiveException;
+import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
 import com.affiliatelink.offre.dto.CreateOffreRequest;
 import com.affiliatelink.offre.dto.OffreResponse;
 import com.affiliatelink.offre.entity.Offre;
@@ -64,20 +64,20 @@ class OffreServiceTest {
     @Test
     void shouldRefuseOfferWhenAdvertiserDoesNotExist() {
         CreateOffreRequest request = request(List.of("java"));
-        doThrow(new ProfileNotFoudException("Advertiser not found"))
+        doThrow(new ProfileNotFoundException("Advertiser not found"))
                 .when(profileApi).requiredActiveAdvertiser(1L);
 
-        assertThrows(ProfileNotFoudException.class, () -> offreService.creerOffre(1L, request));
+        assertThrows(ProfileNotFoundException.class, () -> offreService.creerOffre(1L, request));
         verifyNoInteractions(offreRepository, tagRepository, offreMapping);
     }
 
     @Test
     void shouldRefuseOfferWhenAdvertiserIsNotActive() {
         CreateOffreRequest request = request(List.of("java"));
-        doThrow(new StatusNotActiveException("Advertiser not active"))
+        doThrow(new AdvertiserNotActiveException("Advertiser not active"))
                 .when(profileApi).requiredActiveAdvertiser(1L);
 
-        assertThrows(StatusNotActiveException.class, () -> offreService.creerOffre(1L, request));
+        assertThrows(AdvertiserNotActiveException.class, () -> offreService.creerOffre(1L, request));
         verifyNoInteractions(offreRepository, tagRepository, offreMapping);
     }
 
