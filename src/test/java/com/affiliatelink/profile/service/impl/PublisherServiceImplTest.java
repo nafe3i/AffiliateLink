@@ -1,4 +1,4 @@
-package com.affiliatelink.profile.service;
+package com.affiliatelink.profile.service.impl;
 
 import com.affiliatelink.common.domain.Niche;
 import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
@@ -30,7 +30,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class PublisherServiceTest {
+class PublisherServiceImplTest {
     @Mock
     private PublisherRepository publisherRepository;
     @Mock
@@ -40,7 +40,7 @@ class PublisherServiceTest {
     @Mock
     private PasswordEncoder passwordEncoder;
     @InjectMocks
-    private PublisherService publisherService;
+    private PublisherServiceImpl publisherService;
 
     private static CreatePublisherRequestDTO request() {
         return new CreatePublisherRequestDTO(

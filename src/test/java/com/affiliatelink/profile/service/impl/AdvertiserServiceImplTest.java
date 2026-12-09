@@ -1,4 +1,4 @@
-package com.affiliatelink.profile.service;
+package com.affiliatelink.profile.service.impl;
 
 import com.affiliatelink.common.exception.profil.AdvertiserNotActiveException;
 import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
@@ -32,7 +32,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class AdvertiserServiceTest {
+class AdvertiserServiceImplTest {
 
     @Mock
     private ProfileRepository profileRepository;
@@ -43,7 +43,7 @@ class AdvertiserServiceTest {
     @Mock
     private PasswordEncoder passwordEncoder;
     @InjectMocks
-    private AdvertiserService advertiserService;
+    private AdvertiserServiceImpl advertiserService;
 
     private static CreateAdvertiserRequestDto request() {
         return new CreateAdvertiserRequestDto(

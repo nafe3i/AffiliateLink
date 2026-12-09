@@ -1,4 +1,4 @@
-package com.affiliatelink.profile.service;
+package com.affiliatelink.profile.service.impl;
 
 
 import com.affiliatelink.common.domain.Niche;
@@ -28,7 +28,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 @ExtendWith(MockitoExtension.class)
-class ProfileServiceTest {
+class ProfileServiceImplTest {
 
     @Mock
     private ProfileRepository profileRepository;
@@ -37,7 +37,7 @@ class ProfileServiceTest {
     private ApplicationEventPublisher applicationEventPublisher;
 
     @InjectMocks
-    private ProfileService profileService;
+    private ProfileServiceImpl profileService;
 
     @ParameterizedTest(name = "{0} -> {1} ; événement attendu : {2}")
     @MethodSource("advertiserTransitions")
