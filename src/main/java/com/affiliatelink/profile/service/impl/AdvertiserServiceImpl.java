@@ -4,13 +4,10 @@ package com.affiliatelink.profile.service.impl;
 import com.affiliatelink.profile.service.AdvertiserService;
 import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
 import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
-import com.affiliatelink.common.exception.profil.AdvertiserNotActiveException;
 
-import com.affiliatelink.profile.ProfileApi;
 import com.affiliatelink.profile.dto.advertiserDto.AdvetiserResponseDTO;
 import com.affiliatelink.profile.dto.advertiserDto.CreateAdvertiserRequestDto;
 import com.affiliatelink.profile.entity.Advertiser;
-import com.affiliatelink.profile.entity.enums.ProfileStatus;
 import com.affiliatelink.profile.mapper.AdvertiserMapper;
 import com.affiliatelink.profile.repository.AdvertiserRepository;
 import com.affiliatelink.profile.repository.ProfileRepository;
@@ -26,7 +23,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.List;
 
 @Service
-public class AdvertiserServiceImpl implements AdvertiserService, ProfileApi {
+public class AdvertiserServiceImpl implements AdvertiserService {
 
     private static final Logger log =
             LoggerFactory.getLogger(AdvertiserServiceImpl.class);
@@ -153,45 +150,6 @@ public class AdvertiserServiceImpl implements AdvertiserService, ProfileApi {
         );
 
         return response;
-    }
-
-    // =====================================
-    // API PUBLIQUE DU MODULE PROFILE
-    // =====================================
-
-    @Override
-    @Transactional(readOnly = true)
-    public void requiredActiveAdvertiser(Long advertiserId) {
-
-        log.debug(
-                "Checking active advertiser advertiserId={}",
-                advertiserId
-        );
-
-        if (advertiserId == null || advertiserId <= 0) {
-            throw new ProfileNotFoundException(
-                    "Advertiser not found : " + advertiserId
-            );
-        }
-
-        Advertiser advertiser = advertiserRepository
-                .findById(advertiserId)
-                .orElseThrow(() ->
-                        new ProfileNotFoundException(
-                                "Advertiser not found : " + advertiserId
-                        )
-                );
-
-        if (advertiser.getStatus() != ProfileStatus.ACTIVE) {
-            throw new AdvertiserNotActiveException(
-                    "Advertiser not active"
-            );
-        }
-
-        log.debug(
-                "Active advertiser verified advertiserId={}",
-                advertiserId
-        );
     }
 
     // =====================================

@@ -1,6 +1,13 @@
 
 package com.affiliatelink.profile.service.impl;
 
+import com.affiliatelink.common.exception.profil.AdvertiserNotActiveException;
+import com.affiliatelink.common.exception.profil.PublisherNotActiveException;
+import com.affiliatelink.profile.ProfileApi;
+import com.affiliatelink.profile.entity.Advertiser;
+import com.affiliatelink.profile.entity.Publisher;
+import com.affiliatelink.profile.repository.AdvertiserRepository;
+import com.affiliatelink.profile.repository.PublisherRepository;
 import com.affiliatelink.profile.service.ProfileService;
 import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
 import com.affiliatelink.profile.ProfileRole;
@@ -19,20 +26,24 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
-public class ProfileServiceImpl implements ProfileService {
+public class ProfileServiceImpl implements ProfileService, ProfileApi {
 
     private static final Logger log =
             LoggerFactory.getLogger(ProfileServiceImpl.class);
 
     private final ProfileRepository profileRepository;
+    private final AdvertiserRepository advertiserRepository;
     private final ApplicationEventPublisher applicationEventPublisher;
+    private final PublisherRepository publisherRepository;
 
     public ProfileServiceImpl(
-            ProfileRepository profileRepository,
-            ApplicationEventPublisher applicationEventPublisher
+            ProfileRepository profileRepository, AdvertiserRepository advertiserRepository,
+            ApplicationEventPublisher applicationEventPublisher, PublisherRepository publisherRepository
     ) {
         this.profileRepository = profileRepository;
+        this.advertiserRepository = advertiserRepository;
         this.applicationEventPublisher = applicationEventPublisher;
+        this.publisherRepository = publisherRepository;
     }
 
     // =====================================
@@ -161,4 +172,75 @@ public class ProfileServiceImpl implements ProfileService {
                 }
         );
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void requiredActiveAdvertiser(Long advertiserId) {
+
+        log.debug(
+                "Checking active advertiser advertiserId={}",
+                advertiserId
+        );
+
+        if (advertiserId == null || advertiserId <= 0) {
+            throw new ProfileNotFoundException(
+                    "Advertiser not found : " + advertiserId
+            );
+        }
+
+        Advertiser advertiser = advertiserRepository
+                .findById(advertiserId)
+                .orElseThrow(() ->
+                        new ProfileNotFoundException(
+                                "Advertiser not found : " + advertiserId
+                        )
+                );
+
+        if (advertiser.getStatus() != ProfileStatus.ACTIVE) {
+            throw new AdvertiserNotActiveException(
+                    "Advertiser not active"
+            );
+        }
+
+        log.debug(
+                "Active advertiser verified advertiserId={}",
+                advertiserId
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void requiredActivePublisher(Long publisherId) {
+
+        log.debug(
+                "Checking active publisher publisherId={}",
+                publisherId
+        );
+
+        if (publisherId == null || publisherId <= 0) {
+            throw new ProfileNotFoundException(
+                    "Publisher not found : " + publisherId
+            );
+        }
+
+        Publisher publisher = publisherRepository
+                .findById(publisherId)
+                .orElseThrow(() ->
+                        new ProfileNotFoundException(
+                                "Publisher not found : " + publisherId
+                        )
+                );
+
+        if (publisher.getStatus() != ProfileStatus.ACTIVE) {
+            throw new PublisherNotActiveException(
+                    "Publisher not active"
+            );
+        }
+
+        log.debug(
+                "Active publisher verified publisherId={}",
+                publisherId
+        );
+    }
+
 }

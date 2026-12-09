@@ -2,20 +2,26 @@ package com.affiliatelink.profile.service.impl;
 
 
 import com.affiliatelink.common.domain.Niche;
+import com.affiliatelink.common.exception.profil.AdvertiserNotActiveException;
 import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
 import com.affiliatelink.profile.ProfileSuspended;
 import com.affiliatelink.profile.dto.ProfileDTO;
 import com.affiliatelink.profile.entity.Advertiser;
 import com.affiliatelink.profile.entity.Publisher;
 import com.affiliatelink.profile.entity.enums.ProfileStatus;
+import com.affiliatelink.profile.repository.AdvertiserRepository;
 import com.affiliatelink.profile.repository.ProfileRepository;
+import com.affiliatelink.profile.repository.PublisherRepository;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -35,6 +41,13 @@ class ProfileServiceImplTest {
 
     @Mock
     private ApplicationEventPublisher applicationEventPublisher;
+
+    // Dépendances de l'API publique du module (ProfileApi).
+    @Mock
+    private AdvertiserRepository advertiserRepository;
+
+    @Mock
+    private PublisherRepository publisherRepository;
 
     @InjectMocks
     private ProfileServiceImpl profileService;
@@ -138,5 +151,57 @@ class ProfileServiceImplTest {
                 () -> profileService.suspendProfile(absentId)
         );
         Mockito.verifyNoInteractions(applicationEventPublisher);
+    }
+
+    // =====================================
+    // API PUBLIQUE : requiredActiveAdvertiser
+    // (tests déplacés depuis AdvertiserServiceImplTest avec la méthode)
+    // =====================================
+
+    private static Advertiser advertiser(Long id) {
+        Advertiser advertiser = new Advertiser("advertiser@example.com", "hashed-password", "YouCode", "TECH", "https://example.com");
+        ReflectionTestUtils.setField(advertiser, "id", id);
+        return advertiser;
+    }
+
+    @Test
+    @DisplayName("L'API Profile accepte un Advertiser actif")
+    void shouldAllowActiveAdvertiser() {
+        Advertiser advertiser = advertiser(10L);
+        advertiser.activate();
+        Mockito.when(advertiserRepository.findById(10L)).thenReturn(Optional.of(advertiser));
+
+        Assertions.assertDoesNotThrow(() -> profileService.requiredActiveAdvertiser(10L));
+    }
+
+    @ParameterizedTest(name = "statut refusé = {0}")
+    @EnumSource(value = ProfileStatus.class, names = {"PENDING", "SUSPENDED"})
+    void shouldRejectNonActiveAdvertiser(ProfileStatus status) {
+        Advertiser advertiser = advertiser(11L);
+        if (status == ProfileStatus.SUSPENDED) {
+            advertiser.activate();
+            advertiser.suspend();
+        }
+        Mockito.when(advertiserRepository.findById(11L)).thenReturn(Optional.of(advertiser));
+
+        Assertions.assertThrows(AdvertiserNotActiveException.class,
+                () -> profileService.requiredActiveAdvertiser(11L));
+    }
+
+    @Test
+    void shouldRejectUnknownAdvertiserForActiveCheck() {
+        Mockito.when(advertiserRepository.findById(99L)).thenReturn(Optional.empty());
+
+        Assertions.assertThrows(ProfileNotFoundException.class,
+                () -> profileService.requiredActiveAdvertiser(99L));
+    }
+
+    @ParameterizedTest(name = "identifiant invalide = {0}")
+    @NullSource
+    @ValueSource(longs = {0L, -1L})
+    void shouldRejectInvalidAdvertiserIdForActiveCheck(Long id) {
+        Assertions.assertThrows(ProfileNotFoundException.class,
+                () -> profileService.requiredActiveAdvertiser(id));
+        Mockito.verifyNoInteractions(advertiserRepository);
     }
 }

@@ -1,6 +1,5 @@
 package com.affiliatelink.profile.service.impl;
 
-import com.affiliatelink.common.exception.profil.AdvertiserNotActiveException;
 import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
 import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
 import com.affiliatelink.profile.dto.advertiserDto.AdvetiserResponseDTO;
@@ -14,7 +13,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -123,44 +121,5 @@ class AdvertiserServiceImplTest {
     void shouldRejectInvalidAdvertiserIdForLookup(Long id) {
         assertThrows(ProfileNotFoundException.class, () -> advertiserService.getAdvertiser(id));
         verifyNoInteractions(advertiserRepository, advertiserMapper);
-    }
-
-    @Test
-    @DisplayName("L'API Profile accepte un Advertiser actif")
-    void shouldAllowActiveAdvertiser() {
-        Advertiser advertiser = advertiser(10L);
-        advertiser.activate();
-        when(advertiserRepository.findById(10L)).thenReturn(Optional.of(advertiser));
-        assertDoesNotThrow(() -> advertiserService.requiredActiveAdvertiser(10L));
-        verifyNoInteractions(advertiserMapper);
-    }
-
-    @ParameterizedTest(name = "statut refusé = {0}")
-    @EnumSource(value = ProfileStatus.class, names = {"PENDING", "SUSPENDED"})
-    void shouldRejectNonActiveAdvertiser(ProfileStatus status) {
-        Advertiser advertiser = advertiser(11L);
-        if (status == ProfileStatus.SUSPENDED) {
-            advertiser.activate();
-            advertiser.suspend();
-        }
-        when(advertiserRepository.findById(11L)).thenReturn(Optional.of(advertiser));
-        assertThrows(AdvertiserNotActiveException.class,
-                () -> advertiserService.requiredActiveAdvertiser(11L));
-    }
-
-    @Test
-    void shouldRejectUnknownAdvertiserForActiveCheck() {
-        when(advertiserRepository.findById(99L)).thenReturn(Optional.empty());
-        assertThrows(ProfileNotFoundException.class,
-                () -> advertiserService.requiredActiveAdvertiser(99L));
-    }
-
-    @ParameterizedTest(name = "identifiant invalide = {0}")
-    @NullSource
-    @ValueSource(longs = {0L, -1L})
-    void shouldRejectInvalidAdvertiserIdForActiveCheck(Long id) {
-        assertThrows(ProfileNotFoundException.class,
-                () -> advertiserService.requiredActiveAdvertiser(id));
-        verifyNoInteractions(advertiserRepository);
     }
 }
