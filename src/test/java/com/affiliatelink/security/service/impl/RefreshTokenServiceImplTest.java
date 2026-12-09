@@ -1,5 +1,6 @@
-package com.affiliatelink.security.service;
+package com.affiliatelink.security.service.impl;
 
+import com.affiliatelink.security.service.RefreshTokenService;
 import com.affiliatelink.common.exception.security.InvalidRefreshTokenException;
 import com.affiliatelink.security.config.JwtProperties;
 import com.affiliatelink.security.entity.RefreshToken;
@@ -31,19 +32,19 @@ import static org.mockito.Mockito.when;
  * Émission, rotation et refus des refresh tokens, avec une horloge fixe :
  * on teste l'expiration sans attendre 7 jours.
  */
-class RefreshTokenServiceTest {
+class RefreshTokenServiceImplTest {
 
     private static final Instant NOW = Instant.parse("2026-12-07T10:00:00Z");
     private static final Duration TTL = Duration.ofDays(7);
 
     private final RefreshTokenRepository repository = mock(RefreshTokenRepository.class);
-    private final RefreshTokenService service = new RefreshTokenService(
+    private final RefreshTokenServiceImpl service = new RefreshTokenServiceImpl(
             repository,
             new JwtProperties("unused-here", Duration.ofMinutes(15), TTL),
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     private RefreshToken stored(String raw, UUID family, Instant expiresAt) {
-        return new RefreshToken(3L, RefreshTokenService.hash(raw), family, NOW.minusSeconds(60), expiresAt);
+        return new RefreshToken(3L, RefreshTokenServiceImpl.hash(raw), family, NOW.minusSeconds(60), expiresAt);
     }
 
     @Test
@@ -55,7 +56,7 @@ class RefreshTokenServiceTest {
         assertThat(raw).hasSize(43); // 32 octets en Base64URL sans "="
         assertThat(saved.getValue().getTokenHash())
                 .hasSize(64)
-                .isEqualTo(RefreshTokenService.hash(raw))
+                .isEqualTo(RefreshTokenServiceImpl.hash(raw))
                 .isNotEqualTo(raw);
         assertThat(saved.getValue().getExpiresAt()).isEqualTo(NOW.plus(TTL));
         assertThat(saved.getValue().getFamilyId()).isNotNull();
@@ -76,7 +77,7 @@ class RefreshTokenServiceTest {
     void consumeShouldRevokeAValidTokenAndReturnItsSession() {
         UUID family = UUID.randomUUID();
         RefreshToken token = stored("raw", family, NOW.plus(TTL));
-        when(repository.findForUpdateByTokenHash(RefreshTokenService.hash("raw"))).thenReturn(Optional.of(token));
+        when(repository.findForUpdateByTokenHash(RefreshTokenServiceImpl.hash("raw"))).thenReturn(Optional.of(token));
 
         ConsumedRefreshToken consumed = service.consume("raw");
 
@@ -121,7 +122,7 @@ class RefreshTokenServiceTest {
     @Test
     void revokeSessionOfShouldRevokeTheTokensFamily() {
         UUID family = UUID.randomUUID();
-        when(repository.findByTokenHash(RefreshTokenService.hash("raw")))
+        when(repository.findByTokenHash(RefreshTokenServiceImpl.hash("raw")))
                 .thenReturn(Optional.of(stored("raw", family, NOW.plus(TTL))));
 
         service.revokeSessionOf("raw");

@@ -1,5 +1,6 @@
-package com.affiliatelink.security.service;
+package com.affiliatelink.security.service.impl;
 
+import com.affiliatelink.security.service.JwtService;
 import com.affiliatelink.profile.ProfileRole;
 import com.affiliatelink.security.AccessTokenClaims;
 import com.affiliatelink.security.config.JwtProperties;
@@ -30,13 +31,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Génération et validation des access tokens, sans Spring : JwtService est un simple objet Java.
  * Chaque test d'échec correspond à une attaque ou à un token inutilisable.
  */
-class JwtServiceTest {
+class JwtServiceImplTest {
 
     private static final Duration TTL = Duration.ofMinutes(15);
 
     private final SecretKey key = key((byte) 1);
     private final JwtService jwtService =
-            new JwtService(key, new JwtProperties("unused-here", TTL, Duration.ofDays(7)));
+            new JwtServiceImpl(key, new JwtProperties("unused-here", TTL, Duration.ofDays(7)));
 
     /** Clé de test de 32 octets (256 bits), différente selon la graine. */
     private static SecretKey key(byte seed) {
