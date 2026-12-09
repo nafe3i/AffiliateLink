@@ -1,11 +1,6 @@
 
 package com.affiliatelink.common.exception;
 
-import com.affiliatelink.common.exception.offre.*;
-import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
-import com.affiliatelink.common.exception.profil.EmailRequiredException;
-import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
-import com.affiliatelink.common.exception.profil.StatusCompteExcetion;
 import com.affiliatelink.common.exception.security.InvalidAccessTokenException;
 import com.affiliatelink.common.exception.security.InvalidRefreshTokenException;
 
@@ -49,52 +44,48 @@ public class GlobalExceptionHandler {
             LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     // =====================================
-    // EXCEPTIONS DU MODULE PROFILE
+    // EXCEPTIONS METIER (tous les modules)
     // =====================================
+    // Un handler par CATEGORIE, et non par exception : Spring choisit le handler
+    // dont le type est le plus proche de l'exception levée (CampagneNotFoundException
+    // EST UNE ResourceNotFoundException). Une nouvelle exception métier n'a donc
+    // besoin d'aucun nouveau handler : il suffit qu'elle hérite de la bonne catégorie.
+    // Le code "error" reste propre à chaque exception (getErrorCode()).
 
-    @ExceptionHandler(EmailAlreadyExistsException.class)
-    public ResponseEntity<ProblemDetail> handleEmailAlreadyExists(
-            EmailAlreadyExistsException exception
+    // La ressource demandée n'existe pas.
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleResourceNotFound(
+            ResourceNotFoundException exception
     ) {
         return rejected(
-                "EMAIL_ALREADY_EXISTS",
-                exception.getMessage(),
-                HttpStatus.CONFLICT
-        );
-    }
-
-    @ExceptionHandler(ProfileNotFoudException.class)
-    public ResponseEntity<ProblemDetail> handleProfileNotFound(
-            ProfileNotFoudException exception
-    ) {
-        return rejected(
-                "PROFILE_NOT_FOUND",
+                exception.getErrorCode(),
                 exception.getMessage(),
                 HttpStatus.NOT_FOUND
         );
     }
 
-    @ExceptionHandler(EmailRequiredException.class)
-    public ResponseEntity<ProblemDetail> handleEmailRequired(
-            EmailRequiredException exception
+    // 409 et non 400 : la requete est bien formee, c'est l'etat actuel des donnees
+    // qui l'interdit (compte non actif, transition de statut impossible, doublon).
+    @ExceptionHandler(BusinessConflictException.class)
+    public ResponseEntity<ProblemDetail> handleBusinessConflict(
+            BusinessConflictException exception
     ) {
         return rejected(
-                "EMAIL_REQUIRED",
+                exception.getErrorCode(),
                 exception.getMessage(),
-                HttpStatus.BAD_REQUEST
+                HttpStatus.CONFLICT
         );
     }
 
-    // 409 et non 400 : la requete est bien formee, c'est l'etat actuel du profil
-    // qui interdit la transition (ex. suspendre un compte deja suspendu).
-    @ExceptionHandler(StatusCompteExcetion.class)
-    public ResponseEntity<ProblemDetail> handleProfileStatus(
-            StatusCompteExcetion exception
+    // Une donnee viole une regle metier (verifiee par l'entite ou le service).
+    @ExceptionHandler(BusinessValidationException.class)
+    public ResponseEntity<ProblemDetail> handleBusinessValidation(
+            BusinessValidationException exception
     ) {
         return rejected(
-                "PROFILE_STATUS_INVALID",
+                exception.getErrorCode(),
                 exception.getMessage(),
-                HttpStatus.CONFLICT
+                HttpStatus.BAD_REQUEST
         );
     }
 
@@ -187,91 +178,6 @@ public class GlobalExceptionHandler {
                 "ACCESS_DENIED",
                 "Vous n'avez pas le droit d'effectuer cette action",
                 HttpStatus.FORBIDDEN
-        );
-    }
-
-    // =====================================
-    // EXCEPTIONS DU MODULE OFFRE
-    // =====================================
-
-    @ExceptionHandler(OffreNotFoundException.class)
-    public ResponseEntity<ProblemDetail> handleOffreNotFound(
-            OffreNotFoundException exception
-    ) {
-        return rejected(
-                "OFFRE_NOT_FOUND",
-                exception.getMessage(),
-                HttpStatus.NOT_FOUND
-        );
-    }
-
-    @ExceptionHandler(OffreNotValideException.class)
-    public ResponseEntity<ProblemDetail> handleOffreValidation(
-            OffreNotValideException exception
-    ) {
-        return rejected(
-                "OFFRE_INVALID",
-                exception.getMessage(),
-                HttpStatus.BAD_REQUEST
-        );
-    }
-
-    @ExceptionHandler(TagInvalideException.class)
-    public ResponseEntity<ProblemDetail> handleTagValidation(
-            TagInvalideException exception
-    ) {
-        return rejected(
-                "TAG_INVALID",
-                exception.getMessage(),
-                HttpStatus.BAD_REQUEST
-        );
-    }
-
-    @ExceptionHandler(StatusNotActiveException.class)
-    public ResponseEntity<ProblemDetail> handleStatusNotActive(
-            StatusNotActiveException exception
-    ) {
-        return rejected(
-                "ADVERTISER_NOT_ACTIVE",
-                exception.getMessage(),
-                HttpStatus.CONFLICT
-        );
-    }
-
-    // =====================================
-    // EXCEPTIONS DU MODULE CAMPAGNE
-    // =====================================
-
-    @ExceptionHandler(CampagneNotValidateException.class)
-    public ResponseEntity<ProblemDetail> handleCampagneValidation(
-            CampagneNotValidateException exception
-    ) {
-        return rejected(
-                "CAMPAGNE_INVALID",
-                exception.getMessage(),
-                HttpStatus.BAD_REQUEST
-        );
-    }
-
-    @ExceptionHandler(CampagneNotFoundException.class)
-    public ResponseEntity<ProblemDetail> handleCampagneNotFound(
-            CampagneNotFoundException exception
-    ) {
-        return rejected(
-                "CAMPAGNE_NOT_FOUND",
-                exception.getMessage(),
-                HttpStatus.NOT_FOUND
-        );
-    }
-
-    @ExceptionHandler(CampagneStatusConflictException.class)
-    public ResponseEntity<ProblemDetail> handleCampagneStatusConflict(
-            CampagneStatusConflictException exception
-    ) {
-        return rejected(
-                "CAMPAGNE_STATUS_CONFLICT",
-                exception.getMessage(),
-                HttpStatus.CONFLICT
         );
     }
 

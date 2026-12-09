@@ -1,8 +1,13 @@
 package com.affiliatelink.common.exception.profil;
 
-public class ProfileNotFoudException extends RuntimeException {
+import com.affiliatelink.common.exception.ResourceNotFoundException;
+
+/**
+ * Profil introuvable (404).
+ */
+public class ProfileNotFoudException extends ResourceNotFoundException {
 
     public ProfileNotFoudException(String message) {
-        super(message);
+        super("PROFILE_NOT_FOUND", message);
     }
 }

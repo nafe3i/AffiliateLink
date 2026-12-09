@@ -1,7 +1,13 @@
 package com.affiliatelink.common.exception.offre;
 
-public class StatusNotActiveException extends RuntimeException {
+import com.affiliatelink.common.exception.BusinessConflictException;
+
+/**
+ * L'advertiser n'est pas actif (409).
+ */
+public class StatusNotActiveException extends BusinessConflictException {
+
     public StatusNotActiveException(String message) {
-        super(message);
+        super("ADVERTISER_NOT_ACTIVE", message);
     }
 }

@@ -1,9 +1,13 @@
 package com.affiliatelink.common.exception.offre;
 
-public class CampagneNotFoundException
-        extends RuntimeException {
+import com.affiliatelink.common.exception.ResourceNotFoundException;
+
+/**
+ * Campagne introuvable (404).
+ */
+public class CampagneNotFoundException extends ResourceNotFoundException {
 
     public CampagneNotFoundException(String message) {
-        super(message);
+        super("CAMPAGNE_NOT_FOUND", message);
     }
 }
