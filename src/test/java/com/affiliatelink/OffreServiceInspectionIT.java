@@ -2,6 +2,7 @@
 package com.affiliatelink;
 
 import com.affiliatelink.offre.service.OffreService;
+import com.affiliatelink.offre.service.impl.OffreServiceImpl;
 
 import java.lang.reflect.Constructor;
 
@@ -74,7 +75,7 @@ class OffreServiceInspectionIT extends AbstractPostgresIT {
 
         // 4. Inspecter les constructeurs Java
         for (Constructor<?> constructeur :
-                OffreService.class.getDeclaredConstructors()) {
+                OffreServiceImpl.class.getDeclaredConstructors()) {
 
             System.out.println(
                     "Constructeur : " + constructeur

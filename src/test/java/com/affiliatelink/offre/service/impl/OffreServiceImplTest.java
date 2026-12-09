@@ -1,4 +1,4 @@
-package com.affiliatelink.offre.service;
+package com.affiliatelink.offre.service.impl;
 
 import com.affiliatelink.common.domain.Niche;
 import com.affiliatelink.common.exception.offre.OffreNotFoundException;
@@ -39,7 +39,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class OffreServiceTest {
+class OffreServiceImplTest {
     @Mock
     private OffreRepository offreRepository;
     @Mock
@@ -53,7 +53,7 @@ class OffreServiceTest {
     @Mock
     private OffreMapping offreMapping;
     @InjectMocks
-    private OffreService offreService;
+    private OffreServiceImpl offreService;
 
     private static CreateOffreRequest request(List<String> tags) {
         return new CreateOffreRequest(

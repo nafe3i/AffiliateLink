@@ -1,4 +1,4 @@
-package com.affiliatelink.offre.service;
+package com.affiliatelink.offre.service.impl;
 
 import com.affiliatelink.common.domain.Niche;
 import com.affiliatelink.common.exception.offre.CampagneNotFoundException;
@@ -49,7 +49,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class CampagneServiceTest {
+class CampagneServiceImplTest {
     @Mock
     private CampagneRepository campagneRepository;
     @Mock
@@ -59,7 +59,7 @@ class CampagneServiceTest {
     @Mock
     private CampagneMapper campagneMapper;
     @InjectMocks
-    private CampagneService campagneService;
+    private CampagneServiceImpl campagneService;
 
     /** Annonceur propriétaire des offres fabriquées par offre(id). */
     private static final Long OWNER = 1L;
@@ -238,7 +238,7 @@ class CampagneServiceTest {
         // ---------------- changerStatut : toutes les transitions via le service ----------------
 
         @ParameterizedTest(name = "service : {0} -> {1} autorisée")
-        @MethodSource("com.affiliatelink.offre.service.CampagneServiceTest#allowedServiceTransitions")
+        @MethodSource("com.affiliatelink.offre.service.impl.CampagneServiceImplTest#allowedServiceTransitions")
         void changerStatutShouldApplyAllowedTransition(CampagneStatus initial, CampagneStatus target) {
             // Given
             Offre offre = offre(11L);
@@ -254,7 +254,7 @@ class CampagneServiceTest {
         }
 
         @ParameterizedTest(name = "service : {0} -> {1} refusée (409)")
-        @MethodSource("com.affiliatelink.offre.service.CampagneServiceTest#forbiddenServiceTransitions")
+        @MethodSource("com.affiliatelink.offre.service.impl.CampagneServiceImplTest#forbiddenServiceTransitions")
         void changerStatutShouldRejectForbiddenTransition(CampagneStatus initial, CampagneStatus target) {
             // Given
             Offre offre = offre(11L);
