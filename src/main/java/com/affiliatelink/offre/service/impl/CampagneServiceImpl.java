@@ -1,11 +1,8 @@
 
 package com.affiliatelink.offre.service.impl;
 
+import com.affiliatelink.common.exception.offre.*;
 import com.affiliatelink.offre.service.CampagneService;
-import com.affiliatelink.common.exception.offre.CampagneNotFoundException;
-import com.affiliatelink.common.exception.offre.CampagneNotValidateException;
-import com.affiliatelink.common.exception.offre.CampagneStatusConflictException;
-import com.affiliatelink.common.exception.offre.OffreNotFoundException;
 
 import com.affiliatelink.offre.CampaignInfo;
 import com.affiliatelink.offre.OfferApi;
@@ -389,6 +386,39 @@ public class CampagneServiceImpl implements CampagneService, OfferApi {
         return response;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public void requiredActiveCampaign(Long campaignId) {
+
+        log.debug(
+                "Checking active campaign campaignId={}",
+                campaignId
+        );
+
+        if (campaignId == null || campaignId <= 0) {
+            throw new CampagneNotFoundException(
+                    "Campagne introuvable : " + campaignId
+            );
+        }
+
+        Campagne campagne = campagneRepository
+                .findById(campaignId)
+                .orElseThrow(() ->
+                        new CampagneNotFoundException(
+                                "Campagne introuvable : " + campaignId
+                        )
+                );
+        if (campagne.getStatus() != CampagneStatus.ACTIVE) {
+            throw new CampagneNotActiveException(
+                    "La campagne n'est pas active"
+            );
+        }
+
+        log.debug(
+                "Active campaign verified campaignId={}",
+                campaignId
+        );
+    }
     // =====================================
     // LOGGING APRES COMMIT
     // =====================================
