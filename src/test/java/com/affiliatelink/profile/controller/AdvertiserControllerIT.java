@@ -7,7 +7,7 @@ import com.affiliatelink.support.WithAccessToken;
 import org.springframework.context.annotation.Import;
 
 import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
-import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
+import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
 import com.affiliatelink.profile.dto.advertiserDto.AdvetiserResponseDTO;
 import com.affiliatelink.profile.dto.advertiserDto.CreateAdvertiserRequestDto;
 import com.affiliatelink.profile.entity.enums.ProfileStatus;
@@ -130,7 +130,7 @@ class AdvertiserControllerIT {
     void getShouldReturn404ProblemDetailWhenAdvertiserDoesNotExist() throws Exception {
         // Given
         when(advertiserService.getAdvertiser(99L))
-                .thenThrow(new ProfileNotFoudException("Advertiser not found : 99"));
+                .thenThrow(new ProfileNotFoundException("Advertiser not found : 99"));
 
         // When / Then
         mockMvc.perform(get("/api/advertisers/99"))

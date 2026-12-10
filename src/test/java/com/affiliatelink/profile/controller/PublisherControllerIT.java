@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Import;
 
 import com.affiliatelink.common.domain.Niche;
 import com.affiliatelink.common.exception.profil.EmailAlreadyExistsException;
-import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
+import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
 import com.affiliatelink.profile.dto.publisherDto.CreatePublisherRequestDTO;
 import com.affiliatelink.profile.dto.publisherDto.PublisherResponseDTO;
 import com.affiliatelink.profile.entity.enums.ProfileStatus;
@@ -116,7 +116,7 @@ class PublisherControllerIT {
     void getShouldReturn404WhenPublisherDoesNotExist() throws Exception {
         // Given
         when(publisherService.getPublisher(99L))
-                .thenThrow(new ProfileNotFoudException("Publisher not found : 99"));
+                .thenThrow(new ProfileNotFoundException("Publisher not found : 99"));
 
         // When / Then
         mockMvc.perform(get("/api/publishers/99"))

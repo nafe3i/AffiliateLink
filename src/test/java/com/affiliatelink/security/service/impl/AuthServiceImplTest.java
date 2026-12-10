@@ -1,5 +1,7 @@
-package com.affiliatelink.security.service;
+package com.affiliatelink.security.service.impl;
 
+import com.affiliatelink.security.service.JwtService;
+import com.affiliatelink.security.service.RefreshTokenService;
 import com.affiliatelink.common.exception.security.InvalidRefreshTokenException;
 import com.affiliatelink.profile.ProfileAuthenticationApi;
 import com.affiliatelink.profile.ProfileCredentials;
@@ -29,13 +31,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** Orchestration du login et du renouvellement, collaborateurs simulés. */
-class AuthServiceTest {
+class AuthServiceImplTest {
 
     private final AuthenticationManager authenticationManager = mock(AuthenticationManager.class);
     private final ProfileAuthenticationApi profiles = mock(ProfileAuthenticationApi.class);
     private final JwtService jwtService = mock(JwtService.class);
     private final RefreshTokenService refreshTokens = mock(RefreshTokenService.class);
-    private final AuthService authService = new AuthService(authenticationManager, profiles, jwtService, refreshTokens);
+    private final AuthServiceImpl authService = new AuthServiceImpl(authenticationManager, profiles, jwtService, refreshTokens);
 
     private static final UUID FAMILY = UUID.randomUUID();
 

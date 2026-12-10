@@ -1,4 +1,4 @@
-package com.affiliatelink.offre.service;
+package com.affiliatelink.offre.service.impl;
 
 import com.affiliatelink.offre.entity.Offre;
 import org.slf4j.Logger;

@@ -29,6 +29,7 @@ public class SecurityConfig {
     // Noms des rôles sans le préfixe "ROLE_" : hasRole/hasAnyRole l'ajoutent eux-mêmes.
     private static final String ADMIN = ProfileRole.ADMIN.name();
     private static final String ADVERTISER = ProfileRole.ADVERTISER.name();
+    private static final String PUBLISHER = ProfileRole.PUBLISHER.name();
 
     @Bean
     public SecurityFilterChain securityFilterChain(
@@ -88,6 +89,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/campaigns").hasAnyRole(ADMIN, ADVERTISER)
                         // Catalogue des offres : tout utilisateur connecté (les publishers le parcourent).
                         .requestMatchers(HttpMethod.GET, "/api/offres", "/api/offres/*").authenticated()
+
+                        // --- Participations (US1) ---
+                        // Rejoindre une campagne : publishers uniquement (403 pour un advertiser).
+                        // Le statut ACTIVE du publisher est vérifié ensuite par ProfileApi (409).
+                        .requestMatchers(HttpMethod.POST, "/api/campaigns/*/participations").hasRole(PUBLISHER)
 
                         // Refus par défaut : une route oubliée ici est fermée, pas ouverte.
                         .anyRequest().denyAll())

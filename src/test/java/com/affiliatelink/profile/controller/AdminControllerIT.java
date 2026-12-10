@@ -6,8 +6,8 @@ import com.affiliatelink.security.service.JwtService;
 import com.affiliatelink.support.WithAccessToken;
 import org.springframework.context.annotation.Import;
 
-import com.affiliatelink.common.exception.profil.ProfileNotFoudException;
-import com.affiliatelink.common.exception.profil.StatusCompteExcetion;
+import com.affiliatelink.common.exception.profil.ProfileNotFoundException;
+import com.affiliatelink.common.exception.profil.ProfileStatusConflictException;
 import com.affiliatelink.profile.dto.ProfileDTO;
 import com.affiliatelink.profile.entity.enums.ProfileStatus;
 import com.affiliatelink.profile.service.ProfileService;
@@ -60,7 +60,7 @@ class AdminControllerIT {
     void suspendShouldReturn404ProblemDetailWhenProfileDoesNotExist() throws Exception {
         // Given
         when(profileService.suspendProfile(99L))
-                .thenThrow(new ProfileNotFoudException("Profile not found : 99"));
+                .thenThrow(new ProfileNotFoundException("Profile not found : 99"));
 
         // When / Then
         mockMvc.perform(patch("/api/admin/profiles/99/suspend"))
@@ -76,7 +76,7 @@ class AdminControllerIT {
     void activateShouldReturn409WhenTransitionIsRefused() throws Exception {
         // Given
         when(profileService.activateProfile(1L))
-                .thenThrow(new StatusCompteExcetion("Activation impossible depuis ACTIVE"));
+                .thenThrow(new ProfileStatusConflictException("Activation impossible depuis ACTIVE"));
 
         // When / Then
         mockMvc.perform(patch("/api/admin/profiles/1/activate"))

@@ -1,7 +1,13 @@
 package com.affiliatelink.common.exception.offre;
 
-public class CampagneNotValidateException extends RuntimeException {
+import com.affiliatelink.common.exception.BusinessValidationException;
+
+/**
+ * Donnée de campagne invalide (400).
+ */
+public class CampagneNotValidateException extends BusinessValidationException {
+
     public CampagneNotValidateException(String message) {
-        super(message);
+        super("CAMPAGNE_INVALID", message);
     }
 }

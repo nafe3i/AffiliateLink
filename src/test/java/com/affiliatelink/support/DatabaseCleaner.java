@@ -17,6 +17,7 @@ public final class DatabaseCleaner {
     public static void clean(JdbcTemplate jdbcTemplate) {
         jdbcTemplate.execute("""
                 TRUNCATE TABLE
+                    affiliate_participations,
                     offre_offres_tags,
                     offre_campagnes,
                     offre_tags,

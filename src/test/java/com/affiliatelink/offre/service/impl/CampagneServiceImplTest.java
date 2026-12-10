@@ -1,4 +1,4 @@
-package com.affiliatelink.offre.service;
+package com.affiliatelink.offre.service.impl;
 
 import com.affiliatelink.common.domain.Niche;
 import com.affiliatelink.common.exception.offre.CampagneNotFoundException;
@@ -13,7 +13,7 @@ import com.affiliatelink.offre.repository.OffreRepository;
 import com.affiliatelink.profile.ProfileApi;
 import com.affiliatelink.common.exception.offre.CampagneStatusConflictException;
 import com.affiliatelink.common.exception.offre.OffreNotFoundException;
-import com.affiliatelink.common.exception.offre.StatusNotActiveException;
+import com.affiliatelink.common.exception.profil.AdvertiserNotActiveException;
 import com.affiliatelink.offre.CampaignInfo;
 import com.affiliatelink.offre.dto.CampagneResponse;
 import com.affiliatelink.offre.dto.CreateCampagneRequest;
@@ -49,7 +49,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class CampagneServiceTest {
+class CampagneServiceImplTest {
     @Mock
     private CampagneRepository campagneRepository;
     @Mock
@@ -59,7 +59,7 @@ class CampagneServiceTest {
     @Mock
     private CampagneMapper campagneMapper;
     @InjectMocks
-    private CampagneService campagneService;
+    private CampagneServiceImpl campagneService;
 
     /** Annonceur propriétaire des offres fabriquées par offre(id). */
     private static final Long OWNER = 1L;
@@ -226,19 +226,19 @@ class CampagneServiceTest {
         void createCampagneShouldFailWhenAdvertiserIsNotActive() {
             // Given
             when(offreRepository.findById(11L)).thenReturn(Optional.of(offre(11L)));
-            doThrow(new StatusNotActiveException("Advertiser not active"))
+            doThrow(new AdvertiserNotActiveException("Advertiser not active"))
                     .when(profileApi).requiredActiveAdvertiser(1L);
 
             // When / Then
             assertThatThrownBy(() -> campagneService.createCampagne(11L, OWNER, request()))
-                    .isInstanceOf(StatusNotActiveException.class);
+                    .isInstanceOf(AdvertiserNotActiveException.class);
             verify(campagneRepository, never()).save(any());
         }
 
         // ---------------- changerStatut : toutes les transitions via le service ----------------
 
         @ParameterizedTest(name = "service : {0} -> {1} autorisée")
-        @MethodSource("com.affiliatelink.offre.service.CampagneServiceTest#allowedServiceTransitions")
+        @MethodSource("com.affiliatelink.offre.service.impl.CampagneServiceImplTest#allowedServiceTransitions")
         void changerStatutShouldApplyAllowedTransition(CampagneStatus initial, CampagneStatus target) {
             // Given
             Offre offre = offre(11L);
@@ -254,7 +254,7 @@ class CampagneServiceTest {
         }
 
         @ParameterizedTest(name = "service : {0} -> {1} refusée (409)")
-        @MethodSource("com.affiliatelink.offre.service.CampagneServiceTest#forbiddenServiceTransitions")
+        @MethodSource("com.affiliatelink.offre.service.impl.CampagneServiceImplTest#forbiddenServiceTransitions")
         void changerStatutShouldRejectForbiddenTransition(CampagneStatus initial, CampagneStatus target) {
             // Given
             Offre offre = offre(11L);
@@ -291,12 +291,12 @@ class CampagneServiceTest {
             Offre offre = offre(11L);
             Campagne campagne = campagne(offre, 22L);
             givenCampaignInRepository(offre, campagne);
-            doThrow(new StatusNotActiveException("Advertiser not active"))
+            doThrow(new AdvertiserNotActiveException("Advertiser not active"))
                     .when(profileApi).requiredActiveAdvertiser(1L);
 
             // When / Then
             assertThatThrownBy(() -> campagneService.changerStatut(22L, OWNER, CampagneStatus.ACTIVE))
-                    .isInstanceOf(StatusNotActiveException.class);
+                    .isInstanceOf(AdvertiserNotActiveException.class);
             assertThat(campagne.getStatus()).isEqualTo(CampagneStatus.DRAFT);
             verify(campagneRepository, never()).findByOffre_IdAndStatusAndIdNot(any(), any(), any());
         }

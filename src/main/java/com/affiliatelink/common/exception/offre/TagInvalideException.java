@@ -1,7 +1,13 @@
 package com.affiliatelink.common.exception.offre;
 
-public class TagInvalideException extends RuntimeException {
+import com.affiliatelink.common.exception.BusinessValidationException;
+
+/**
+ * Tag invalide (400).
+ */
+public class TagInvalideException extends BusinessValidationException {
+
     public TagInvalideException(String message) {
-        super(message);
+        super("TAG_INVALID", message);
     }
 }

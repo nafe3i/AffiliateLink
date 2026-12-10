@@ -2,7 +2,7 @@ package com.affiliatelink.profile.entity;
 
 import com.affiliatelink.common.domain.Niche;
 import com.affiliatelink.common.exception.profil.EmailRequiredException;
-import com.affiliatelink.common.exception.profil.StatusCompteExcetion;
+import com.affiliatelink.common.exception.profil.ProfileStatusConflictException;
 import com.affiliatelink.profile.entity.enums.ProfileStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -112,7 +112,7 @@ class ProfileTest {
             } else {
                 advertiser.suspend();
             }
-        }).isInstanceOf(StatusCompteExcetion.class);
+        }).isInstanceOf(ProfileStatusConflictException.class);
         assertThat(advertiser.getStatus())
                 .as("une transition refusée ne modifie pas le statut")
                 .isEqualTo(initial);
