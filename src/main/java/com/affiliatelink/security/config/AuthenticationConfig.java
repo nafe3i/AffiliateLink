@@ -36,5 +36,6 @@ public class   AuthenticationConfig {
         // ProviderManager : l'implémentation standard d'AuthenticationManager,
         // qui délègue à une liste de providers (ici un seul).
         return new ProviderManager(provider);
+
     }
 }
