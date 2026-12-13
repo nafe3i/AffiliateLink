@@ -70,6 +70,9 @@ public class SecurityConfig {
                         // La déconnexion doit marcher même avec un access token expiré : c'est le
                         // refresh token (dans le corps) qui désigne la session à révoquer.
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
+                        // Lien d'affiliation (US2) : ouvert par des visiteurs sans compte -> public.
+                        // Seul GET, et seulement /r/{code} : le reste du module reste protégé.
+                        .requestMatchers(HttpMethod.GET, "/r/*").permitAll()
 
                         // --- Autorisation par rôle (US6) ---
                         // hasRole("ADMIN") vérifie l'autorité "ROLE_ADMIN" posée par le filtre JWT.
