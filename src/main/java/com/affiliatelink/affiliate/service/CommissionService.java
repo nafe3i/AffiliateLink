@@ -1,0 +1,33 @@
+package com.affiliatelink.affiliate.service;
+
+import com.affiliatelink.affiliate.entity.AffiliateClick;
+import com.affiliatelink.affiliate.entity.Commission;
+import com.affiliatelink.affiliate.entity.Conversion;
+import com.affiliatelink.offre.CampaignInfo;
+
+import java.util.Optional;
+
+/**
+ * Création des commissions et prélèvement sur le budget de la campagne (US4).
+ *
+ * <p>Appelé à l'intérieur de la transaction de l'appelant (clic ou postback) :
+ * commission et prélèvement sont validés ou annulés ensemble.</p>
+ */
+public interface CommissionService {
+
+    /**
+     * CPC : commission d'un clic facturable.
+     *
+     * @return vide si le budget restant ne couvre pas la commission (le visiteur est
+     *         quand même redirigé : on ne lui fait pas payer l'épuisement du budget)
+     */
+    Optional<Commission> createForClick(AffiliateClick click, Long publisherId, CampaignInfo campaign);
+
+    /**
+     * CPL / CPA : commission d'une conversion déclarée.
+     *
+     * @return vide seulement si le montant calculé est nul (pourcentage d'une vente minuscule)
+     * @throws com.affiliatelink.common.exception.affiliate.BudgetExhaustedException budget insuffisant (409)
+     */
+    Optional<Commission> createForConversion(Conversion conversion, Long publisherId, CampaignInfo campaign);
+}

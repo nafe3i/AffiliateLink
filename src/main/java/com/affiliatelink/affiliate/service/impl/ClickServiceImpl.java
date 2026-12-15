@@ -7,6 +7,7 @@ import com.affiliatelink.affiliate.entity.enums.ParticipationStatus;
 import com.affiliatelink.affiliate.repository.AffiliateClickRepository;
 import com.affiliatelink.affiliate.repository.ParticipationRepository;
 import com.affiliatelink.affiliate.service.ClickService;
+import com.affiliatelink.affiliate.service.CommissionService;
 import com.affiliatelink.common.exception.affiliate.AffiliateLinkNotFoundException;
 import com.affiliatelink.offre.CampaignInfo;
 import com.affiliatelink.offre.OfferApi;
@@ -32,10 +33,13 @@ public class ClickServiceImpl implements ClickService {
 
     private static final String CAMPAIGN_ACTIVE = "ACTIVE";
 
+    private static final String CPC = "CPC";
+
     private final ParticipationRepository participationRepository;
     private final AffiliateClickRepository clickRepository;
     private final OfferApi offerApi;
     private final IpHasher ipHasher;
+    private final CommissionService commissionService;
     private final Duration billableWindow;
     private final Clock clock;
 
@@ -45,8 +49,9 @@ public class ClickServiceImpl implements ClickService {
                             AffiliateClickRepository clickRepository,
                             OfferApi offerApi,
                             IpHasher ipHasher,
+                            CommissionService commissionService,
                             ClickProperties properties) {
-        this(participationRepository, clickRepository, offerApi, ipHasher, properties,
+        this(participationRepository, clickRepository, offerApi, ipHasher, commissionService, properties,
                 Clock.systemUTC());
     }
 
@@ -55,12 +60,14 @@ public class ClickServiceImpl implements ClickService {
                      AffiliateClickRepository clickRepository,
                      OfferApi offerApi,
                      IpHasher ipHasher,
+                     CommissionService commissionService,
                      ClickProperties properties,
                      Clock clock) {
         this.participationRepository = participationRepository;
         this.clickRepository = clickRepository;
         this.offerApi = offerApi;
         this.ipHasher = ipHasher;
+        this.commissionService = commissionService;
         this.billableWindow = properties.billableWindow();
         this.clock = clock;
     }
@@ -97,6 +104,12 @@ public class ClickServiceImpl implements ClickService {
 
         log.debug("Click registered participationId={} campaignId={} billable={}",
                 participation.getId(), participation.getCampaignId(), billable);
+
+        // US4 : en CPC, chaque clic facturable crée une commission, dans la même transaction.
+        // Budget épuisé : pas de commission, mais le visiteur est quand même redirigé.
+        if (billable && CPC.equals(campaign.payoutModel())) {
+            commissionService.createForClick(click, participation.getPublisherId(), campaign);
+        }
 
         return UriComponentsBuilder.fromUriString(campaign.landingUrl())
                 .queryParam(CLICK_ID_PARAM, click.getClickId())

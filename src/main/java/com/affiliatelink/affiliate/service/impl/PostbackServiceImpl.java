@@ -5,10 +5,13 @@ import com.affiliatelink.affiliate.dto.PostbackRequest;
 import com.affiliatelink.affiliate.dto.PostbackResult;
 import com.affiliatelink.affiliate.entity.AffiliateClick;
 import com.affiliatelink.affiliate.entity.Conversion;
+import com.affiliatelink.affiliate.entity.Participation;
 import com.affiliatelink.affiliate.entity.enums.ConversionType;
 import com.affiliatelink.affiliate.mapper.ConversionMapper;
 import com.affiliatelink.affiliate.repository.AffiliateClickRepository;
 import com.affiliatelink.affiliate.repository.ConversionRepository;
+import com.affiliatelink.affiliate.repository.ParticipationRepository;
+import com.affiliatelink.affiliate.service.CommissionService;
 import com.affiliatelink.affiliate.service.PostbackService;
 import com.affiliatelink.common.exception.affiliate.AttributionWindowExpiredException;
 import com.affiliatelink.common.exception.affiliate.ClickNotFoundException;
@@ -40,6 +43,8 @@ public class PostbackServiceImpl implements PostbackService {
     private final AffiliateClickRepository clickRepository;
     private final ConversionRepository conversionRepository;
     private final ConversionMapper conversionMapper;
+    private final ParticipationRepository participationRepository;
+    private final CommissionService commissionService;
     private final OfferApi offerApi;
     private final Duration attributionWindow;
     private final Clock clock;
@@ -48,22 +53,28 @@ public class PostbackServiceImpl implements PostbackService {
     public PostbackServiceImpl(AffiliateClickRepository clickRepository,
                                ConversionRepository conversionRepository,
                                ConversionMapper conversionMapper,
+                               ParticipationRepository participationRepository,
+                               CommissionService commissionService,
                                OfferApi offerApi,
                                PostbackProperties properties) {
-        this(clickRepository, conversionRepository, conversionMapper, offerApi, properties,
-                Clock.systemUTC());
+        this(clickRepository, conversionRepository, conversionMapper, participationRepository,
+                commissionService, offerApi, properties, Clock.systemUTC());
     }
 
     // Horloge injectable, pour les tests (même schéma que ClickServiceImpl).
     PostbackServiceImpl(AffiliateClickRepository clickRepository,
                         ConversionRepository conversionRepository,
                         ConversionMapper conversionMapper,
+                        ParticipationRepository participationRepository,
+                        CommissionService commissionService,
                         OfferApi offerApi,
                         PostbackProperties properties,
                         Clock clock) {
         this.clickRepository = clickRepository;
         this.conversionRepository = conversionRepository;
         this.conversionMapper = conversionMapper;
+        this.participationRepository = participationRepository;
+        this.commissionService = commissionService;
         this.offerApi = offerApi;
         this.attributionWindow = properties.attributionWindow();
         this.clock = clock;
@@ -127,6 +138,14 @@ public class PostbackServiceImpl implements PostbackService {
 
         log.debug("Conversion registered conversionId={} campaignId={} type={}",
                 saved.getId(), saved.getCampaignId(), saved.getType());
+
+        // 9. US4 : la commission du publisher, prélevée sur le budget sous verrou.
+        //    Budget insuffisant : 409, et la conversion est annulée avec la transaction.
+        Long publisherId = participationRepository.findById(click.getParticipationId())
+                .map(Participation::getPublisherId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Participation absente pour le clic " + click.getId()));
+        commissionService.createForConversion(saved, publisherId, campaign);
 
         return new PostbackResult(conversionMapper.toResponse(saved), true);
     }
