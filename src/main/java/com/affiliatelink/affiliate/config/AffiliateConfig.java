@@ -6,10 +6,10 @@ import org.springframework.context.annotation.Configuration;
 /**
  * Configuration du module affiliate.
  *
- * <p>{@code @EnableConfigurationProperties} enregistre {@link ClickProperties} comme bean :
- * on peut ensuite l'injecter dans n'importe quel composant du module (IpHasher, ClickServiceImpl).</p>
+ * <p>{@code @EnableConfigurationProperties} enregistre {@link ClickProperties} et {@link PostbackProperties} comme beans :
+ * on peut ensuite les injecter dans n'importe quel composant du module (IpHasher, ClickServiceImpl, PostbackServiceImpl).</p>
  */
 @Configuration
-@EnableConfigurationProperties(ClickProperties.class)
+@EnableConfigurationProperties({ClickProperties.class, PostbackProperties.class})
 public class AffiliateConfig {
 }
