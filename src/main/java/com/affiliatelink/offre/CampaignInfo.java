@@ -22,6 +22,7 @@ import java.math.BigDecimal;
  * @param landingUrl   page de destination de l'offre (US2 : cible de la redirection 302)
  * @param payoutModel  CPC, CPL, CPA_FIXED ou CPA_PERCENT (US3 : type déclaré, US4 : commission)
  * @param payoutValue  valeur de la rémunération ; BigDecimal car c'est de l'argent (US4)
+ * @param budget       budget total de la campagne (US4 : plafond des commissions)
  */
 public record CampaignInfo(
         Long id,
@@ -30,6 +31,7 @@ public record CampaignInfo(
         Long advertiserId,
         String landingUrl,
         String payoutModel,
-        BigDecimal payoutValue
+        BigDecimal payoutValue,
+        BigDecimal budget
 ) {
 }
