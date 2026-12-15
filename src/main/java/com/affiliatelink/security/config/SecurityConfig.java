@@ -98,6 +98,11 @@ public class SecurityConfig {
                         // Le statut ACTIVE du publisher est vérifié ensuite par ProfileApi (409).
                         .requestMatchers(HttpMethod.POST, "/api/campaigns/*/participations").hasRole(PUBLISHER)
 
+                        // --- Postback (US3) ---
+                        // Déclarer une vente ou une inscription : annonceurs uniquement.
+                        // (Quelle campagne ? -> contrôle de propriété dans PostbackServiceImpl.)
+                        .requestMatchers(HttpMethod.POST, "/api/postbacks").hasRole(ADVERTISER)
+
                         // Refus par défaut : une route oubliée ici est fermée, pas ouverte.
                         .anyRequest().denyAll())
                 .build();
