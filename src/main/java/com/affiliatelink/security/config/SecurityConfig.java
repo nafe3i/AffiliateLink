@@ -103,6 +103,12 @@ public class SecurityConfig {
                         // (Quelle campagne ? -> contrôle de propriété dans PostbackServiceImpl.)
                         .requestMatchers(HttpMethod.POST, "/api/postbacks").hasRole(ADVERTISER)
 
+                        // --- Validation des commissions (US5) ---
+                        // Valider ou refuser : annonceurs uniquement (un publisher ne valide pas sa commission).
+                        // (Quelle commission ? -> contrôle de propriété dans CommissionServiceImpl.)
+                        .requestMatchers(HttpMethod.PATCH,
+                                "/api/commissions/*/validate", "/api/commissions/*/reject").hasRole(ADVERTISER)
+
                         // Refus par défaut : une route oubliée ici est fermée, pas ouverte.
                         .anyRequest().denyAll())
                 .build();

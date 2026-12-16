@@ -1,5 +1,6 @@
 package com.affiliatelink.affiliate.service;
 
+import com.affiliatelink.affiliate.dto.CommissionResponse;
 import com.affiliatelink.affiliate.entity.AffiliateClick;
 import com.affiliatelink.affiliate.entity.Commission;
 import com.affiliatelink.affiliate.entity.Conversion;
@@ -30,4 +31,22 @@ public interface CommissionService {
      * @throws com.affiliatelink.common.exception.affiliate.BudgetExhaustedException budget insuffisant (409)
      */
     Optional<Commission> createForConversion(Conversion conversion, Long publisherId, CampaignInfo campaign);
+
+    /** La commission d'une conversion, s'il y en a une (renvoi idempotent du postback). */
+    Optional<Commission> findForConversion(Long conversionId);
+
+    /**
+     * US5 : l'advertiser de la campagne valide une commission en attente.
+     *
+     * @throws com.affiliatelink.common.exception.affiliate.CommissionNotFoundException       404
+     * @throws org.springframework.security.access.AccessDeniedException                      403, pas sa campagne
+     * @throws com.affiliatelink.common.exception.affiliate.CommissionAlreadyDecidedException 409
+     */
+    CommissionResponse validate(Long advertiserId, Long commissionId);
+
+    /**
+     * US5 : l'advertiser de la campagne refuse une commission en attente, avec un motif.
+     * Le montant est rendu au budget de la campagne.
+     */
+    CommissionResponse reject(Long advertiserId, Long commissionId, String reason);
 }

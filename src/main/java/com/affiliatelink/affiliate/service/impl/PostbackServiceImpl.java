@@ -1,12 +1,16 @@
 package com.affiliatelink.affiliate.service.impl;
 
 import com.affiliatelink.affiliate.config.PostbackProperties;
+import com.affiliatelink.affiliate.dto.CommissionResponse;
+import com.affiliatelink.affiliate.dto.ConversionResponse;
 import com.affiliatelink.affiliate.dto.PostbackRequest;
 import com.affiliatelink.affiliate.dto.PostbackResult;
 import com.affiliatelink.affiliate.entity.AffiliateClick;
+import com.affiliatelink.affiliate.entity.Commission;
 import com.affiliatelink.affiliate.entity.Conversion;
 import com.affiliatelink.affiliate.entity.Participation;
 import com.affiliatelink.affiliate.entity.enums.ConversionType;
+import com.affiliatelink.affiliate.mapper.CommissionMapper;
 import com.affiliatelink.affiliate.mapper.ConversionMapper;
 import com.affiliatelink.affiliate.repository.AffiliateClickRepository;
 import com.affiliatelink.affiliate.repository.ConversionRepository;
@@ -43,6 +47,7 @@ public class PostbackServiceImpl implements PostbackService {
     private final AffiliateClickRepository clickRepository;
     private final ConversionRepository conversionRepository;
     private final ConversionMapper conversionMapper;
+    private final CommissionMapper commissionMapper;
     private final ParticipationRepository participationRepository;
     private final CommissionService commissionService;
     private final OfferApi offerApi;
@@ -53,11 +58,12 @@ public class PostbackServiceImpl implements PostbackService {
     public PostbackServiceImpl(AffiliateClickRepository clickRepository,
                                ConversionRepository conversionRepository,
                                ConversionMapper conversionMapper,
+                               CommissionMapper commissionMapper,
                                ParticipationRepository participationRepository,
                                CommissionService commissionService,
                                OfferApi offerApi,
                                PostbackProperties properties) {
-        this(clickRepository, conversionRepository, conversionMapper, participationRepository,
+        this(clickRepository, conversionRepository, conversionMapper, commissionMapper, participationRepository,
                 commissionService, offerApi, properties, Clock.systemUTC());
     }
 
@@ -65,6 +71,7 @@ public class PostbackServiceImpl implements PostbackService {
     PostbackServiceImpl(AffiliateClickRepository clickRepository,
                         ConversionRepository conversionRepository,
                         ConversionMapper conversionMapper,
+                        CommissionMapper commissionMapper,
                         ParticipationRepository participationRepository,
                         CommissionService commissionService,
                         OfferApi offerApi,
@@ -73,6 +80,7 @@ public class PostbackServiceImpl implements PostbackService {
         this.clickRepository = clickRepository;
         this.conversionRepository = conversionRepository;
         this.conversionMapper = conversionMapper;
+        this.commissionMapper = commissionMapper;
         this.participationRepository = participationRepository;
         this.commissionService = commissionService;
         this.offerApi = offerApi;
@@ -95,7 +103,8 @@ public class PostbackServiceImpl implements PostbackService {
                 conversionRepository.findByAdvertiserIdAndOrderNumber(advertiserId, orderNumber);
         if (existing.isPresent() && lockedClick.isPresent()
                 && isSameDeclaration(existing.get(), lockedClick.get(), request)) {
-            return new PostbackResult(conversionMapper.toResponse(existing.get()), false);
+            Optional<Commission> commission = commissionService.findForConversion(existing.get().getId());
+            return new PostbackResult(toResponse(existing.get(), commission), false);
         }
 
         // 3. Le clic existe-t-il ?
@@ -145,9 +154,15 @@ public class PostbackServiceImpl implements PostbackService {
                 .map(Participation::getPublisherId)
                 .orElseThrow(() -> new IllegalStateException(
                         "Participation absente pour le clic " + click.getId()));
-        commissionService.createForConversion(saved, publisherId, campaign);
+        Optional<Commission> commission = commissionService.createForConversion(saved, publisherId, campaign);
 
-        return new PostbackResult(conversionMapper.toResponse(saved), true);
+        return new PostbackResult(toResponse(saved, commission), true);
+    }
+
+    // US5 : la réponse porte la commission, pour que la marque puisse la valider ou la refuser.
+    private ConversionResponse toResponse(Conversion conversion, Optional<Commission> commission) {
+        CommissionResponse commissionResponse = commission.map(commissionMapper::toResponse).orElse(null);
+        return conversionMapper.toResponse(conversion).withCommission(commissionResponse);
     }
 
     private static boolean isSameDeclaration(Conversion existing, AffiliateClick click,

@@ -68,4 +68,23 @@ public class CampaignBudget {
         exhaustedAt = now;
         return true;
     }
+
+    /**
+     * Rend un montant au budget : une commission refusée ne sera pas payée (US5).
+     *
+     * <p>Si le budget avait été déclaré épuisé et couvre de nouveau la plus petite commission,
+     * il redevient disponible : un prochain épuisement publiera de nouveau l'événement.</p>
+     */
+    public void release(BigDecimal amount, BigDecimal smallestCommission) {
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("Le montant rendu doit être positif");
+        }
+        if (amount.compareTo(consumedAmount) > 0) {
+            throw new IllegalStateException("Impossible de rendre plus que le montant consommé");
+        }
+        consumedAmount = consumedAmount.subtract(amount);
+        if (exhaustedAt != null && canAfford(smallestCommission)) {
+            exhaustedAt = null;
+        }
+    }
 }
