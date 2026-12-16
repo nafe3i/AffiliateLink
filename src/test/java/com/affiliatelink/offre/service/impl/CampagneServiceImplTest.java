@@ -58,6 +58,9 @@ class CampagneServiceImplTest {
     private ProfileApi profileApi;
     @Mock
     private CampagneMapper campagneMapper;
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
+
     @InjectMocks
     private CampagneServiceImpl campagneService;
 
