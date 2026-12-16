@@ -109,6 +109,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH,
                                 "/api/commissions/*/validate", "/api/commissions/*/reject").hasRole(ADVERTISER)
 
+                        // --- Tableaux de bord (US6) ---
+                        // Chacun ses données : l'identité vient du token, la propriété est dans les requêtes.
+                        .requestMatchers(HttpMethod.GET, "/api/dashboard/participations").hasRole(PUBLISHER)
+                        .requestMatchers(HttpMethod.GET, "/api/dashboard/campaigns", "/api/dashboard/campaigns/*")
+                        .hasRole(ADVERTISER)
+                        .requestMatchers(HttpMethod.GET, "/api/dashboard/commissions").hasAnyRole(PUBLISHER, ADVERTISER)
+
                         // Refus par défaut : une route oubliée ici est fermée, pas ouverte.
                         .anyRequest().denyAll())
                 .build();

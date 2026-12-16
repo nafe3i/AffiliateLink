@@ -393,7 +393,7 @@ class CampagneServiceImplTest {
         Campagne campagne = campagne(offre(11L), 22L);
         when(campagneRepository.findById(22L)).thenReturn(Optional.of(campagne));
         CampaignInfo info = new CampaignInfo(
-                22L, 11L, "DRAFT", 1L, "https://example.com", "CPC", new BigDecimal("1"), new BigDecimal("1000"));
+                22L, 11L, "DRAFT", 1L, "https://example.com", "CPC", new BigDecimal("1"), new BigDecimal("1000"), "Campagne");
         when(campagneMapper.toCampaignInfo(campagne)).thenReturn(info);
 
         // When / Then

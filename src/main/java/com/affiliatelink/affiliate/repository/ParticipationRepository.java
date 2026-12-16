@@ -1,6 +1,8 @@
 package com.affiliatelink.affiliate.repository;
 
 import com.affiliatelink.affiliate.entity.Participation;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
@@ -19,4 +21,7 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
      * La contrainte UNIQUE(affiliate_code) de V9 garantit au plus une ligne.</p>
      */
     Optional<Participation> findByAffiliateCode(String affiliateCode);
+
+    // US6 : participations d'un publisher, paginées.
+    Page<Participation> findByPublisherId(Long publisherId, Pageable pageable);
 }
