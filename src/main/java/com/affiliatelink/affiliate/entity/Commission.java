@@ -1,6 +1,7 @@
 package com.affiliatelink.affiliate.entity;
 
 import com.affiliatelink.affiliate.entity.enums.CommissionStatus;
+import com.affiliatelink.common.exception.affiliate.CommissionAlreadyDecidedException;
 import jakarta.persistence.*;
 import lombok.Getter;
 
@@ -49,6 +50,15 @@ public class Commission {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    public static final int REJECTION_REASON_MAX_LENGTH = 500;
+
+    // US5 : motif obligatoire pour un refus, absent sinon (CHECK de V14).
+    @Column(name = "rejection_reason", length = REJECTION_REASON_MAX_LENGTH)
+    private String rejectionReason;
+
+    @Column(name = "decided_at")
+    private Instant decidedAt;
+
     protected Commission() {
     }
 
@@ -91,5 +101,39 @@ public class Commission {
                                            BigDecimal amount, Instant createdAt) {
         return new Commission(publisherId, conversion.getAdvertiserId(), conversion.getCampaignId(),
                 null, conversion.getId(), amount, createdAt);
+    }
+
+    // ---------------- US5 : décision de l'advertiser ----------------
+    // Machine à états : PENDING -> VALIDATED ou PENDING -> REJECTED. Un statut final ne change plus.
+
+    public boolean isPending() {
+        return status == CommissionStatus.PENDING;
+    }
+
+    public void validate(Instant now) {
+        requirePending();
+        this.status = CommissionStatus.VALIDATED;
+        this.decidedAt = now;
+    }
+
+    public void reject(String reason, Instant now) {
+        requirePending();
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Le motif du refus est obligatoire");
+        }
+        String trimmed = reason.strip();
+        if (trimmed.length() > REJECTION_REASON_MAX_LENGTH) {
+            throw new IllegalArgumentException("Le motif du refus est trop long");
+        }
+        this.status = CommissionStatus.REJECTED;
+        this.rejectionReason = trimmed;
+        this.decidedAt = now;
+    }
+
+    private void requirePending() {
+        if (!isPending()) {
+            throw new CommissionAlreadyDecidedException(
+                    "La commission est déjà " + status + " : son statut ne change plus");
+        }
     }
 }

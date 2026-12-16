@@ -1,19 +1,24 @@
 package com.affiliatelink.affiliate.service.impl;
 
+import com.affiliatelink.affiliate.dto.CommissionResponse;
 import com.affiliatelink.affiliate.entity.AffiliateClick;
 import com.affiliatelink.affiliate.entity.CampaignBudget;
 import com.affiliatelink.affiliate.entity.Commission;
 import com.affiliatelink.affiliate.entity.Conversion;
+import com.affiliatelink.affiliate.mapper.CommissionMapper;
 import com.affiliatelink.affiliate.repository.CampaignBudgetRepository;
 import com.affiliatelink.affiliate.repository.CommissionRepository;
 import com.affiliatelink.affiliate.service.CommissionService;
 import com.affiliatelink.common.events.BudgetExhausted;
 import com.affiliatelink.common.exception.affiliate.BudgetExhaustedException;
+import com.affiliatelink.common.exception.affiliate.CommissionNotFoundException;
 import com.affiliatelink.offre.CampaignInfo;
+import com.affiliatelink.offre.OfferApi;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,23 +41,32 @@ public class CommissionServiceImpl implements CommissionService {
 
     private final CampaignBudgetRepository budgetRepository;
     private final CommissionRepository commissionRepository;
+    private final CommissionMapper commissionMapper;
+    private final OfferApi offerApi;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     @Autowired
     public CommissionServiceImpl(CampaignBudgetRepository budgetRepository,
                                  CommissionRepository commissionRepository,
+                                 CommissionMapper commissionMapper,
+                                 OfferApi offerApi,
                                  ApplicationEventPublisher eventPublisher) {
-        this(budgetRepository, commissionRepository, eventPublisher, Clock.systemUTC());
+        this(budgetRepository, commissionRepository, commissionMapper, offerApi, eventPublisher,
+                Clock.systemUTC());
     }
 
     // Horloge injectable, pour les tests (même schéma que ClickServiceImpl).
     CommissionServiceImpl(CampaignBudgetRepository budgetRepository,
                           CommissionRepository commissionRepository,
+                          CommissionMapper commissionMapper,
+                          OfferApi offerApi,
                           ApplicationEventPublisher eventPublisher,
                           Clock clock) {
         this.budgetRepository = budgetRepository;
         this.commissionRepository = commissionRepository;
+        this.commissionMapper = commissionMapper;
+        this.offerApi = offerApi;
         this.eventPublisher = eventPublisher;
         this.clock = clock;
     }
@@ -97,6 +111,57 @@ public class CommissionServiceImpl implements CommissionService {
         log.debug("Commission created commissionId={} campaignId={} amount={}",
                 saved.getId(), saved.getCampaignId(), saved.getAmount());
         return Optional.of(saved);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Commission> findForConversion(Long conversionId) {
+        return commissionRepository.findByConversionId(conversionId);
+    }
+
+    // ---------------- US5 : validation et refus ----------------
+
+    @Override
+    @Transactional
+    public CommissionResponse validate(Long advertiserId, Long commissionId) {
+        Commission commission = lockOwnedCommission(advertiserId, commissionId);
+
+        commission.validate(Instant.now(clock));   // 409 si déjà décidée
+
+        log.debug("Commission validated commissionId={} campaignId={}", commissionId, commission.getCampaignId());
+        return commissionMapper.toResponse(commission);
+    }
+
+    @Override
+    @Transactional
+    public CommissionResponse reject(Long advertiserId, Long commissionId, String reason) {
+        Commission commission = lockOwnedCommission(advertiserId, commissionId);
+
+        commission.reject(reason, Instant.now(clock));   // 409 si déjà décidée
+
+        // Le montant revient au budget, sous le verrou du budget : un prélèvement simultané
+        // (nouvelle vente, nouveau clic) passe avant ou après, jamais en même temps.
+        CampaignInfo campaign = offerApi.getCampaign(commission.getCampaignId());
+        CampaignBudget budget = budgetRepository.findWithLockByCampaignId(commission.getCampaignId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Budget absent pour la campagne " + commission.getCampaignId()));
+        budget.release(commission.getAmount(), smallestCommission(campaign));
+
+        log.debug("Commission rejected commissionId={} campaignId={} released={}",
+                commissionId, commission.getCampaignId(), commission.getAmount());
+        return commissionMapper.toResponse(commission);
+    }
+
+    // 404 si inconnue, 403 si la campagne n'est pas celle de l'advertiser (anti-IDOR).
+    // Verrou sur la ligne : validation et refus simultanés passent l'un après l'autre.
+    private Commission lockOwnedCommission(Long advertiserId, Long commissionId) {
+        Commission commission = commissionRepository.findWithLockById(commissionId)
+                .orElseThrow(() -> new CommissionNotFoundException("Commission introuvable"));
+        if (!advertiserId.equals(commission.getAdvertiserId())) {
+            log.warn("Ownership check failed commissionId={} callerId={}", commissionId, advertiserId);
+            throw new AccessDeniedException("Not the owner of this commission");
+        }
+        return commission;
     }
 
     /**
