@@ -23,6 +23,7 @@ import java.math.BigDecimal;
  * @param payoutModel  CPC, CPL, CPA_FIXED ou CPA_PERCENT (US3 : type déclaré, US4 : commission)
  * @param payoutValue  valeur de la rémunération ; BigDecimal car c'est de l'argent (US4)
  * @param budget       budget total de la campagne (US4 : plafond des commissions)
+ * @param name         nom de la campagne (US6 : tableaux de bord)
  */
 public record CampaignInfo(
         Long id,
@@ -32,6 +33,7 @@ public record CampaignInfo(
         String landingUrl,
         String payoutModel,
         BigDecimal payoutValue,
-        BigDecimal budget
+        BigDecimal budget,
+        String name
 ) {
 }

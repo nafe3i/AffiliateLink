@@ -388,6 +388,14 @@ public class CampagneServiceImpl implements CampagneService, OfferApi {
 
     @Override
     @Transactional(readOnly = true)
+    public Page<CampaignInfo> getAdvertiserCampaigns(Long advertiserId, Pageable pageable) {
+        // Filtre de propriété dans la requête : la pagination ne compte que ses campagnes.
+        return campagneRepository.findByOffre_AdvertiserId(advertiserId, pageable)
+                .map(campagneMapper::toCampaignInfo);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public void requiredActiveCampaign(Long campaignId) {
 
         log.debug(
