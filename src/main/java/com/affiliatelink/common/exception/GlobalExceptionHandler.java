@@ -1,6 +1,7 @@
 
 package com.affiliatelink.common.exception;
 
+import com.affiliatelink.common.exception.affiliate.RateLimitExceededException;
 import com.affiliatelink.common.exception.security.InvalidAccessTokenException;
 import com.affiliatelink.common.exception.security.InvalidRefreshTokenException;
 
@@ -8,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -401,6 +403,23 @@ public class GlobalExceptionHandler {
         );
 
         return response(error, message, status);
+    }
+
+    // US7 : limite de débit dépassée. 429 et en-tête Retry-After (secondes), la seule
+    // erreur métier qui ajoute un en-tête : le client sait exactement quand réessayer.
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<ProblemDetail> handleRateLimitExceeded(
+            RateLimitExceededException exception
+    ) {
+        log.warn(
+                "HTTP request rejected status=429 error={}",
+                exception.getErrorCode()
+        );
+        return ResponseEntity
+                .status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER,
+                        String.valueOf(exception.getRetryAfterSeconds()))
+                .body(problem(exception.getErrorCode(), exception.getMessage(), HttpStatus.TOO_MANY_REQUESTS));
     }
 
     // =====================================
