@@ -4,6 +4,8 @@ package com.affiliatelink.offre.service.impl;
 import com.affiliatelink.common.exception.offre.*;
 import com.affiliatelink.offre.service.CampagneService;
 
+import com.affiliatelink.offre.CampaignActivated;
+import com.affiliatelink.offre.CampaignDeactivated;
 import com.affiliatelink.offre.CampaignInfo;
 import com.affiliatelink.offre.OfferApi;
 import com.affiliatelink.offre.dto.CampagneResponse;
@@ -18,6 +20,7 @@ import com.affiliatelink.profile.ProfileApi;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -39,13 +42,16 @@ public class CampagneServiceImpl implements CampagneService, OfferApi {
     private final CampagneRepository campagneRepository;
     private final OffreRepository offreRepository;
     private final ProfileApi profileApi;
+    private final ApplicationEventPublisher eventPublisher;
 
     public CampagneServiceImpl(
             CampagneRepository campagneRepository,
             OffreRepository offreRepository,
             ProfileApi profileApi,
-            CampagneMapper campagneMapper
+            CampagneMapper campagneMapper,
+            ApplicationEventPublisher eventPublisher
     ) {
+        this.eventPublisher = eventPublisher;
         this.campagneRepository = campagneRepository;
         this.offreRepository = offreRepository;
         this.profileApi = profileApi;
@@ -225,6 +231,17 @@ public class CampagneServiceImpl implements CampagneService, OfferApi {
         CampagneStatus statutFinal = campagne.getStatus();
         List<Long> idsPauses = List.copyOf(campagnesPausees);
 
+        // US8 : prévenir les autres modules. Publiés dans la transaction, les événements ne
+        // partent qu'au commit ; en cas de rollback, aucun module ne réagit.
+        for (Long idPause : idsPauses) {
+            eventPublisher.publishEvent(new CampaignDeactivated(idPause));
+        }
+        if (ancienStatut != statutFinal) {
+            eventPublisher.publishEvent(statutFinal == CampagneStatus.ACTIVE
+                    ? new CampaignActivated(campagneId)
+                    : new CampaignDeactivated(campagneId));
+        }
+
         logAfterCommit(() -> {
 
             log.info(
@@ -331,6 +348,7 @@ public class CampagneServiceImpl implements CampagneService, OfferApi {
 
             campagne.mettreEnPause();
             idsPauses.add(campagne.getId());
+            eventPublisher.publishEvent(new CampaignDeactivated(campagne.getId()));   // US8
         }
 
         List<Long> idsConfirmes = List.copyOf(idsPauses);
@@ -352,6 +370,60 @@ public class CampagneServiceImpl implements CampagneService, OfferApi {
                 );
             }
         });
+    }
+
+    // =====================================
+    // BUDGET EPUISE (US8)
+    // =====================================
+
+    @Override
+    @Transactional
+    public void mettreEnPauseCampagneBudgetEpuise(Long campagneId) {
+
+        Long offreId = campagneRepository
+                .findOffreIdByCampagneId(campagneId)
+                .orElseThrow(() ->
+                        new CampagneNotFoundException(
+                                "Campagne introuvable : " + campagneId
+                        )
+                );
+
+        // Même verrou que changerStatut : une décision simultanée de l'advertiser
+        // (activer, terminer) passe avant ou après, jamais en même temps.
+        offreRepository
+                .findByIdForUpdate(offreId)
+                .orElseThrow(() ->
+                        new OffreNotFoundException(
+                                "Offre introuvable : " + offreId
+                        )
+                );
+
+        Campagne campagne = campagneRepository
+                .findById(campagneId)
+                .orElseThrow(() ->
+                        new CampagneNotFoundException(
+                                "Campagne introuvable : " + campagneId
+                        )
+                );
+
+        // Idempotent : déjà en pause, terminée, ou événement reçu deux fois -> rien à faire.
+        if (campagne.getStatus() != CampagneStatus.ACTIVE) {
+            log.info(
+                    "Budget exhausted ignored campaignId={} status={}",
+                    campagneId,
+                    campagne.getStatus()
+            );
+            return;
+        }
+
+        campagne.mettreEnPause();
+        eventPublisher.publishEvent(new CampaignDeactivated(campagneId));
+
+        logAfterCommit(() -> log.info(
+                "Campaign paused following budget exhaustion campaignId={} offerId={}",
+                campagneId,
+                offreId
+        ));
     }
 
     // =====================================

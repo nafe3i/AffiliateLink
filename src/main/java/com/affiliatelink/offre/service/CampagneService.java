@@ -36,4 +36,10 @@ public interface CampagneService {
 
     /** Met en pause les campagnes actives d'un advertiser suspendu (événement ProfileSuspended). */
     void mettreEnPauseCampagnesAnnonceur(Long advertiserId);
+
+    /**
+     * US8 : met en pause une campagne dont le budget est épuisé (événement BudgetExhausted).
+     * Sans effet si la campagne n'est plus ACTIVE : l'événement peut arriver deux fois.
+     */
+    void mettreEnPauseCampagneBudgetEpuise(Long campagneId);
 }
