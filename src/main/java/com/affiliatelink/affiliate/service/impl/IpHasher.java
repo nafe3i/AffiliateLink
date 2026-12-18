@@ -15,17 +15,12 @@ class IpHasher {
 
     private static final String ALGORITHM = "HmacSHA256";
 
-    private static final int MIN_SECRET_LENGTH = 32;
-
     private final SecretKeySpec key;
 
+    // Brief 3, US1 : la longueur minimale du secret est validée dans ClickProperties (@Size(min = 32)).
+    // Si on arrive ici, la configuration a déjà été vérifiée au démarrage.
     IpHasher(ClickProperties properties) {
-        String secret = properties.ipHashSecret();
-        if (secret == null || secret.length() < MIN_SECRET_LENGTH) {
-            throw new IllegalStateException(
-                    "IP_HASH_SECRET must be set (at least " + MIN_SECRET_LENGTH + " characters)");
-        }
-        this.key = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), ALGORITHM);
+        this.key = new SecretKeySpec(properties.ipHashSecret().getBytes(StandardCharsets.UTF_8), ALGORITHM);
     }
 
     String hash(String ipAddress) {

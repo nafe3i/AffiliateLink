@@ -5,7 +5,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.1</version>
+        <version>4.1.2</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.affiliatelink</groupId>
@@ -88,6 +88,15 @@
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
+        </dependency>
+        <!-- Brief 3, US1 : génère META-INF/spring-configuration-metadata.json à la compilation
+             à partir des classes @ConfigurationProperties (nom, type, javadoc de chaque clé).
+             L'IDE s'en sert pour l'autocomplétion et la documentation de application.properties.
+             optional : rien n'est embarqué dans le JAR à l'exécution. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <!-- Tests Spring Boot et JUnit -->
@@ -209,6 +218,12 @@
                             <groupId>org.mapstruct</groupId>
                             <artifactId>mapstruct-processor</artifactId>
                             <version>1.6.3</version>
+                        </path>
+                        <!-- Doit aussi figurer ici : sinon javac ne lance pas ce processeur (voir commentaire plus haut). -->
+                        <path>
+                            <groupId>org.springframework.boot</groupId>
+                            <artifactId>spring-boot-configuration-processor</artifactId>
+                            <version>${project.parent.version}</version>
                         </path>
                     </annotationProcessorPaths>
                 </configuration>
