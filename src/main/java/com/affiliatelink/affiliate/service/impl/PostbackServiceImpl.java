@@ -13,6 +13,7 @@ import com.affiliatelink.affiliate.entity.enums.ConversionType;
 import com.affiliatelink.affiliate.mapper.CommissionMapper;
 import com.affiliatelink.affiliate.observability.AffiliateMetrics;
 import com.affiliatelink.affiliate.observability.PostbackRaison;
+import com.affiliatelink.affiliate.observability.PostbackTracing;
 import com.affiliatelink.affiliate.observability.PostbackResultat;
 import com.affiliatelink.affiliate.mapper.ConversionMapper;
 import com.affiliatelink.affiliate.repository.AffiliateClickRepository;
@@ -57,6 +58,7 @@ public class PostbackServiceImpl implements PostbackService {
     private final CommissionService commissionService;
     private final OfferApi offerApi;
     private final AffiliateMetrics metrics;
+    private final PostbackTracing tracing;
     private final Duration attributionWindow;
     private final Clock clock;
 
@@ -69,9 +71,10 @@ public class PostbackServiceImpl implements PostbackService {
                                CommissionService commissionService,
                                OfferApi offerApi,
                                AffiliateMetrics metrics,
+                               PostbackTracing tracing,
                                PostbackProperties properties) {
         this(clickRepository, conversionRepository, conversionMapper, commissionMapper, participationRepository,
-                commissionService, offerApi, metrics, properties, Clock.systemUTC());
+                commissionService, offerApi, metrics, tracing, properties, Clock.systemUTC());
     }
 
     // Horloge injectable, pour les tests (même schéma que ClickServiceImpl).
@@ -83,6 +86,7 @@ public class PostbackServiceImpl implements PostbackService {
                         CommissionService commissionService,
                         OfferApi offerApi,
                         AffiliateMetrics metrics,
+                        PostbackTracing tracing,
                         PostbackProperties properties,
                         Clock clock) {
         this.clickRepository = clickRepository;
@@ -93,6 +97,7 @@ public class PostbackServiceImpl implements PostbackService {
         this.commissionService = commissionService;
         this.offerApi = offerApi;
         this.metrics = metrics;
+        this.tracing = tracing;
         this.attributionWindow = properties.attributionWindow();
         this.clock = clock;
     }
@@ -191,6 +196,7 @@ public class PostbackServiceImpl implements PostbackService {
                 PostbackResultat.ACCEPTE.value(), PostbackRaison.AUCUNE, saved.getId(), request.clickId(),
                 advertiserId, campaign.id(), sanitize(orderNumber), saved.getType());
         metrics.postbackTraite(sample, PostbackResultat.ACCEPTE, PostbackRaison.AUCUNE);
+        tracing.decision(PostbackResultat.ACCEPTE, PostbackRaison.AUCUNE, advertiserId, campaign.id());
 
         return new PostbackResult(toResponse(saved, commission), true);
     }
@@ -207,9 +213,11 @@ public class PostbackServiceImpl implements PostbackService {
      */
     private void recordDecision(Timer.Sample sample, PostbackResultat resultat, PostbackRaison raison,
                                 Long advertiserId, PostbackRequest request, Long campaignId) {
-        // Les deux piliers au même endroit, avec les MÊMES mots (resultat, raison) :
-        // la métrique dit "combien et en combien de temps", le log dit "lequel".
+        // Les trois piliers au même endroit, avec les MÊMES mots (resultat, raison) :
+        // la métrique dit "combien et en combien de temps", le log dit "lequel",
+        // la trace dit "où le temps est passé" pour cette requête-là (US6).
         metrics.postbackTraite(sample, resultat, raison);
+        tracing.decision(resultat, raison, advertiserId, campaignId);
         String format = "Postback {} resultat={} raison={} clickId={} advertiserId={} campaignId={} orderNumber={} type={}";
         Object[] args = {resultat == PostbackResultat.DOUBLON ? "duplicate" : "refused",
                 resultat.value(), raison, request.clickId(), advertiserId, campaignId,

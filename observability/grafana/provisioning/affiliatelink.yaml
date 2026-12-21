@@ -1,0 +1,9 @@
+# Brief 3, US6 : dit a Grafana de charger les tableaux de bord de ce dossier au demarrage
+# (provisioning = configuration en fichiers, versionnee avec le code, au lieu de clics dans l'interface).
+apiVersion: 1
+providers:
+  - name: "AffiliateLink"
+    folder: "AffiliateLink"
+    type: file
+    options:
+      path: /otel-lgtm/grafana/dashboards/affiliatelink

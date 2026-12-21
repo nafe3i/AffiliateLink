@@ -15,5 +15,21 @@ services:
       timeout: 5s
       retries: 10
 
+  # Brief 3, US6 : la pile d'observabilite complete dans UN conteneur, pour le dev et la demo.
+  # Collecteur OpenTelemetry (recoit l'OTLP) + Tempo (traces) + Loki (logs)
+  # + Prometheus (metriques) + Grafana (interface). En production ce sont des services separes.
+  lgtm:
+    image: grafana/otel-lgtm:0.44.0
+    ports:
+      - "3000:3000"   # Grafana (http://localhost:3000, admin / admin)
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP : c'est celui qu'utilise l'application
+    volumes:
+      - lgtm_data:/data
+      # Tableau de bord AffiliateLink, charge automatiquement au demarrage de Grafana.
+      - ./observability/grafana/dashboards:/otel-lgtm/grafana/dashboards/affiliatelink:ro
+      - ./observability/grafana/provisioning/affiliatelink.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/affiliatelink.yaml:ro
+
 volumes:
   postgres_data:
+  lgtm_data:

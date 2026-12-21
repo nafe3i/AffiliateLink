@@ -30,6 +30,8 @@
         <java.version>17</java.version>
         <jacoco.version>0.8.13</jacoco.version>
         <jjwt.version>0.13.0</jjwt.version>
+        <!-- Pas géré par Spring Boot : version alignée sur l'API OpenTelemetry 1.62.0 du starter. -->
+        <opentelemetry-logback-appender.version>2.28.1-alpha</opentelemetry-logback-appender.version>
     </properties>
     <dependencies>
         <dependency>
@@ -181,6 +183,19 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- Brief 3, US6 : OpenTelemetry. Traces (pont Micrometer Tracing -> SDK OTel),
+             export OTLP des traces et des métriques vers un collecteur (ici grafana/otel-lgtm). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-opentelemetry</artifactId>
+        </dependency>
+        <!-- Brief 3, US6 : appender Logback qui envoie aussi chaque log au SDK OpenTelemetry (OTLP -> Loki). -->
+        <dependency>
+            <groupId>io.opentelemetry.instrumentation</groupId>
+            <artifactId>opentelemetry-logback-appender-1.0</artifactId>
+            <version>${opentelemetry-logback-appender.version}</version>
         </dependency>
     </dependencies>
 
