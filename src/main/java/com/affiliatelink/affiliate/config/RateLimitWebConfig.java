@@ -1,5 +1,6 @@
 package com.affiliatelink.affiliate.config;
 
+import com.affiliatelink.affiliate.observability.AffiliateMetrics;
 import com.affiliatelink.affiliate.ratelimit.PostbackRateLimitInterceptor;
 import com.affiliatelink.affiliate.ratelimit.PostbackRateLimiter;
 import lombok.RequiredArgsConstructor;
@@ -20,11 +21,12 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class RateLimitWebConfig implements WebMvcConfigurer {
 
     private final ObjectProvider<PostbackRateLimiter> rateLimiter;
+    private final ObjectProvider<AffiliateMetrics> metrics;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         rateLimiter.ifAvailable(limiter -> registry
-                .addInterceptor(new PostbackRateLimitInterceptor(limiter))
+                .addInterceptor(new PostbackRateLimitInterceptor(limiter, metrics.getObject()))
                 .addPathPatterns("/api/postbacks"));
     }
 }

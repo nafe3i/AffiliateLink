@@ -6,6 +6,9 @@ import com.affiliatelink.affiliate.entity.CampaignBudget;
 import com.affiliatelink.affiliate.entity.Commission;
 import com.affiliatelink.affiliate.entity.Conversion;
 import com.affiliatelink.affiliate.mapper.CommissionMapper;
+import com.affiliatelink.affiliate.observability.AffiliateMetrics;
+import com.affiliatelink.affiliate.observability.DecisionCommission;
+import com.affiliatelink.affiliate.observability.ModeleCommission;
 import com.affiliatelink.affiliate.repository.CampaignBudgetRepository;
 import com.affiliatelink.affiliate.repository.CommissionRepository;
 import com.affiliatelink.affiliate.service.CommissionService;
@@ -44,6 +47,7 @@ public class CommissionServiceImpl implements CommissionService {
     private final CommissionMapper commissionMapper;
     private final OfferApi offerApi;
     private final ApplicationEventPublisher eventPublisher;
+    private final AffiliateMetrics metrics;
     private final Clock clock;
 
     @Autowired
@@ -51,8 +55,9 @@ public class CommissionServiceImpl implements CommissionService {
                                  CommissionRepository commissionRepository,
                                  CommissionMapper commissionMapper,
                                  OfferApi offerApi,
-                                 ApplicationEventPublisher eventPublisher) {
-        this(budgetRepository, commissionRepository, commissionMapper, offerApi, eventPublisher,
+                                 ApplicationEventPublisher eventPublisher,
+                                 AffiliateMetrics metrics) {
+        this(budgetRepository, commissionRepository, commissionMapper, offerApi, eventPublisher, metrics,
                 Clock.systemUTC());
     }
 
@@ -62,12 +67,14 @@ public class CommissionServiceImpl implements CommissionService {
                           CommissionMapper commissionMapper,
                           OfferApi offerApi,
                           ApplicationEventPublisher eventPublisher,
+                          AffiliateMetrics metrics,
                           Clock clock) {
         this.budgetRepository = budgetRepository;
         this.commissionRepository = commissionRepository;
         this.commissionMapper = commissionMapper;
         this.offerApi = offerApi;
         this.eventPublisher = eventPublisher;
+        this.metrics = metrics;
         this.clock = clock;
     }
 
@@ -88,6 +95,7 @@ public class CommissionServiceImpl implements CommissionService {
                 Commission.forClick(click, publisherId, campaign.advertiserId(), amount, now));
         log.debug("Commission created commissionId={} campaignId={} amount={}",
                 saved.getId(), saved.getCampaignId(), saved.getAmount());
+        metrics.commissionCreee(ModeleCommission.CPC);   // compté au commit seulement
         return Optional.of(saved);
     }
 
@@ -115,6 +123,7 @@ public class CommissionServiceImpl implements CommissionService {
         // leur nombre sera suivi par la métrique affiliate.commissions, US5.)
         log.info("Commission created commissionId={} conversionId={} campaignId={} amount={}",
                 saved.getId(), conversion.getId(), saved.getCampaignId(), saved.getAmount());
+        metrics.commissionCreee(ModeleCommission.fromPayoutModel(campaign.payoutModel()));
         return Optional.of(saved);
     }
 
@@ -136,6 +145,7 @@ public class CommissionServiceImpl implements CommissionService {
         // INFO (brief 3) : décision de la marque qui rend la commission payable.
         log.info("Commission validated commissionId={} campaignId={} advertiserId={}",
                 commissionId, commission.getCampaignId(), advertiserId);
+        metrics.commissionDecidee(DecisionCommission.VALIDEE);
         return commissionMapper.toResponse(commission);
     }
 
@@ -158,6 +168,7 @@ public class CommissionServiceImpl implements CommissionService {
         // il peut contenir des données personnelles (nom d'un client, e-mail...).
         log.info("Commission rejected commissionId={} campaignId={} advertiserId={} released={}",
                 commissionId, commission.getCampaignId(), advertiserId, commission.getAmount());
+        metrics.commissionDecidee(DecisionCommission.REFUSEE);
         return commissionMapper.toResponse(commission);
     }
 

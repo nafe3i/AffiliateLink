@@ -4,6 +4,7 @@ import com.affiliatelink.affiliate.config.ClickProperties;
 import com.affiliatelink.affiliate.entity.AffiliateClick;
 import com.affiliatelink.affiliate.entity.Participation;
 import com.affiliatelink.affiliate.entity.enums.ParticipationStatus;
+import com.affiliatelink.affiliate.observability.AffiliateMetrics;
 import com.affiliatelink.affiliate.repository.AffiliateClickRepository;
 import com.affiliatelink.affiliate.repository.ParticipationRepository;
 import com.affiliatelink.affiliate.service.ClickService;
@@ -40,6 +41,7 @@ public class ClickServiceImpl implements ClickService {
     private final OfferApi offerApi;
     private final IpHasher ipHasher;
     private final CommissionService commissionService;
+    private final AffiliateMetrics metrics;
     private final Duration billableWindow;
     private final Clock clock;
 
@@ -50,8 +52,9 @@ public class ClickServiceImpl implements ClickService {
                             OfferApi offerApi,
                             IpHasher ipHasher,
                             CommissionService commissionService,
+                            AffiliateMetrics metrics,
                             ClickProperties properties) {
-        this(participationRepository, clickRepository, offerApi, ipHasher, commissionService, properties,
+        this(participationRepository, clickRepository, offerApi, ipHasher, commissionService, metrics, properties,
                 Clock.systemUTC());
     }
 
@@ -61,6 +64,7 @@ public class ClickServiceImpl implements ClickService {
                      OfferApi offerApi,
                      IpHasher ipHasher,
                      CommissionService commissionService,
+                     AffiliateMetrics metrics,
                      ClickProperties properties,
                      Clock clock) {
         this.participationRepository = participationRepository;
@@ -68,6 +72,7 @@ public class ClickServiceImpl implements ClickService {
         this.offerApi = offerApi;
         this.ipHasher = ipHasher;
         this.commissionService = commissionService;
+        this.metrics = metrics;
         this.billableWindow = properties.billableWindow();
         this.clock = clock;
     }
@@ -104,6 +109,9 @@ public class ClickServiceImpl implements ClickService {
 
         log.debug("Click registered participationId={} campaignId={} billable={}",
                 participation.getId(), participation.getCampaignId(), billable);
+        // US5 (brief 3) : un compteur, pas un log INFO par clic. Le volume des clics est énorme ;
+        // la question "combien, et quelle part est facturable ?" est une question de métrique.
+        metrics.clicEnregistre(billable);
 
         // US4 : en CPC, chaque clic facturable crée une commission, dans la même transaction.
         // Budget épuisé : pas de commission, mais le visiteur est quand même redirigé.

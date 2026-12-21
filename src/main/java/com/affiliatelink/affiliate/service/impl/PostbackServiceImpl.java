@@ -11,6 +11,7 @@ import com.affiliatelink.affiliate.entity.Conversion;
 import com.affiliatelink.affiliate.entity.Participation;
 import com.affiliatelink.affiliate.entity.enums.ConversionType;
 import com.affiliatelink.affiliate.mapper.CommissionMapper;
+import com.affiliatelink.affiliate.observability.AffiliateMetrics;
 import com.affiliatelink.affiliate.observability.PostbackRaison;
 import com.affiliatelink.affiliate.observability.PostbackResultat;
 import com.affiliatelink.affiliate.mapper.ConversionMapper;
@@ -27,6 +28,7 @@ import com.affiliatelink.common.exception.affiliate.OrderAlreadyDeclaredExceptio
 import com.affiliatelink.common.exception.affiliate.SaleAmountRequiredException;
 import com.affiliatelink.offre.CampaignInfo;
 import com.affiliatelink.offre.OfferApi;
+import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,6 +56,7 @@ public class PostbackServiceImpl implements PostbackService {
     private final ParticipationRepository participationRepository;
     private final CommissionService commissionService;
     private final OfferApi offerApi;
+    private final AffiliateMetrics metrics;
     private final Duration attributionWindow;
     private final Clock clock;
 
@@ -65,9 +68,10 @@ public class PostbackServiceImpl implements PostbackService {
                                ParticipationRepository participationRepository,
                                CommissionService commissionService,
                                OfferApi offerApi,
+                               AffiliateMetrics metrics,
                                PostbackProperties properties) {
         this(clickRepository, conversionRepository, conversionMapper, commissionMapper, participationRepository,
-                commissionService, offerApi, properties, Clock.systemUTC());
+                commissionService, offerApi, metrics, properties, Clock.systemUTC());
     }
 
     // Horloge injectable, pour les tests (même schéma que ClickServiceImpl).
@@ -78,6 +82,7 @@ public class PostbackServiceImpl implements PostbackService {
                         ParticipationRepository participationRepository,
                         CommissionService commissionService,
                         OfferApi offerApi,
+                        AffiliateMetrics metrics,
                         PostbackProperties properties,
                         Clock clock) {
         this.clickRepository = clickRepository;
@@ -87,6 +92,7 @@ public class PostbackServiceImpl implements PostbackService {
         this.participationRepository = participationRepository;
         this.commissionService = commissionService;
         this.offerApi = offerApi;
+        this.metrics = metrics;
         this.attributionWindow = properties.attributionWindow();
         this.clock = clock;
     }
@@ -94,6 +100,8 @@ public class PostbackServiceImpl implements PostbackService {
     @Override
     @Transactional
     public PostbackResult declareConversion(Long advertiserId, PostbackRequest request) {
+        // US5 : chronomètre démarré avant toute règle ; arrêté à la décision, avec son issue.
+        Timer.Sample sample = metrics.startPostback();
         String orderNumber = request.orderNumber().strip();
 
         // 1. Charger le clic en VERROUILLANT sa ligne : deux déclarations simultanées du même clic
@@ -106,7 +114,7 @@ public class PostbackServiceImpl implements PostbackService {
                 conversionRepository.findByAdvertiserIdAndOrderNumber(advertiserId, orderNumber);
         if (existing.isPresent() && lockedClick.isPresent()
                 && isSameDeclaration(existing.get(), lockedClick.get(), request)) {
-            logDecision(PostbackResultat.DOUBLON, PostbackRaison.AUCUNE, advertiserId, request,
+            recordDecision(sample, PostbackResultat.DOUBLON, PostbackRaison.AUCUNE, advertiserId, request,
                     existing.get().getCampaignId());
             Optional<Commission> commission = commissionService.findForConversion(existing.get().getId());
             return new PostbackResult(toResponse(existing.get(), commission), false);
@@ -114,7 +122,7 @@ public class PostbackServiceImpl implements PostbackService {
 
         // 3. Le clic existe-t-il ?
         if (lockedClick.isEmpty()) {
-            logDecision(PostbackResultat.REFUSE, PostbackRaison.CLIC_INCONNU, advertiserId, request, null);
+            recordDecision(sample, PostbackResultat.REFUSE, PostbackRaison.CLIC_INCONNU, advertiserId, request, null);
             throw new ClickNotFoundException("Clic introuvable");
         }
         AffiliateClick click = lockedClick.get();
@@ -124,25 +132,25 @@ public class PostbackServiceImpl implements PostbackService {
         //    de déclarer sur le clic d'une autre. La sécurité doit pouvoir le repérer.
         CampaignInfo campaign = offerApi.getCampaign(click.getCampaignId());
         if (!advertiserId.equals(campaign.advertiserId())) {
-            logDecision(PostbackResultat.REFUSE, PostbackRaison.AUTRE_MARQUE, advertiserId, request, campaign.id());
+            recordDecision(sample, PostbackResultat.REFUSE, PostbackRaison.AUTRE_MARQUE, advertiserId, request, campaign.id());
             throw new AccessDeniedException("Not the owner of this campaign");
         }
 
         // 5. Le clic est-il dans la fenêtre d'attribution ?
         Instant now = Instant.now(clock);
         if (click.getCreatedAt().plus(attributionWindow).isBefore(now)) {
-            logDecision(PostbackResultat.REFUSE, PostbackRaison.FENETRE_DEPASSEE, advertiserId, request, campaign.id());
+            recordDecision(sample, PostbackResultat.REFUSE, PostbackRaison.FENETRE_DEPASSEE, advertiserId, request, campaign.id());
             throw new AttributionWindowExpiredException("Le clic a dépassé la fenêtre d'attribution");
         }
 
         // 6. Ce que la marque déclare est-il ce que la campagne rémunère ?
         if (!matchesPayoutModel(request.type(), campaign.payoutModel())) {
-            logDecision(PostbackResultat.REFUSE, PostbackRaison.TYPE_INCOMPATIBLE, advertiserId, request, campaign.id());
+            recordDecision(sample, PostbackResultat.REFUSE, PostbackRaison.TYPE_INCOMPATIBLE, advertiserId, request, campaign.id());
             throw new ConversionTypeMismatchException(
                     "Le type déclaré ne correspond pas au modèle de rémunération de la campagne");
         }
         if (CPA_PERCENT.equals(campaign.payoutModel()) && request.saleAmount() == null) {
-            logDecision(PostbackResultat.REFUSE, PostbackRaison.TYPE_INCOMPATIBLE, advertiserId, request, campaign.id());
+            recordDecision(sample, PostbackResultat.REFUSE, PostbackRaison.TYPE_INCOMPATIBLE, advertiserId, request, campaign.id());
             throw new SaleAmountRequiredException(
                     "Le montant de la vente est obligatoire pour une campagne au pourcentage");
         }
@@ -151,7 +159,7 @@ public class PostbackServiceImpl implements PostbackService {
         //    Classé "doublon" : le brief n'a pas de raison dédiée, et c'est bien un numéro
         //    de commande déjà connu (la réponse 409 dit au client que les données diffèrent).
         if (existing.isPresent()) {
-            logDecision(PostbackResultat.DOUBLON, PostbackRaison.AUCUNE, advertiserId, request, campaign.id());
+            recordDecision(sample, PostbackResultat.DOUBLON, PostbackRaison.AUCUNE, advertiserId, request, campaign.id());
             throw new OrderAlreadyDeclaredException(
                     "Ce numéro de commande a déjà été déclaré avec d'autres informations");
         }
@@ -173,7 +181,7 @@ public class PostbackServiceImpl implements PostbackService {
         } catch (BudgetExhaustedException e) {
             // On journalise puis on RELANCE : le handler construit toujours la réponse 409,
             // et la transaction annule toujours la conversion. Le log ajoute seulement le contexte.
-            logDecision(PostbackResultat.REFUSE, PostbackRaison.BUDGET_EPUISE, advertiserId, request, campaign.id());
+            recordDecision(sample, PostbackResultat.REFUSE, PostbackRaison.BUDGET_EPUISE, advertiserId, request, campaign.id());
             throw e;
         }
 
@@ -182,12 +190,13 @@ public class PostbackServiceImpl implements PostbackService {
         log.info("Postback accepted resultat={} raison={} conversionId={} clickId={} advertiserId={} campaignId={} orderNumber={} type={}",
                 PostbackResultat.ACCEPTE.value(), PostbackRaison.AUCUNE, saved.getId(), request.clickId(),
                 advertiserId, campaign.id(), sanitize(orderNumber), saved.getType());
+        metrics.postbackTraite(sample, PostbackResultat.ACCEPTE, PostbackRaison.AUCUNE);
 
         return new PostbackResult(toResponse(saved, commission), true);
     }
 
     /**
-     * Une ligne de log par décision non acceptée : c'est ce que lit le support quand une marque
+     * Une ligne de log et une mesure par décision non acceptée : c'est ce que lit le support quand une marque
      * demande « pourquoi ma vente n'apparaît pas ? ».
      *
      * <p>Écrit ICI et non dans GlobalExceptionHandler : seul le service connaît le clic,
@@ -196,8 +205,11 @@ public class PostbackServiceImpl implements PostbackService {
      *
      * @param campaignId null quand le clic est inconnu (on ne connaît pas encore la campagne)
      */
-    private void logDecision(PostbackResultat resultat, PostbackRaison raison, Long advertiserId,
-                             PostbackRequest request, Long campaignId) {
+    private void recordDecision(Timer.Sample sample, PostbackResultat resultat, PostbackRaison raison,
+                                Long advertiserId, PostbackRequest request, Long campaignId) {
+        // Les deux piliers au même endroit, avec les MÊMES mots (resultat, raison) :
+        // la métrique dit "combien et en combien de temps", le log dit "lequel".
+        metrics.postbackTraite(sample, resultat, raison);
         String format = "Postback {} resultat={} raison={} clickId={} advertiserId={} campaignId={} orderNumber={} type={}";
         Object[] args = {resultat == PostbackResultat.DOUBLON ? "duplicate" : "refused",
                 resultat.value(), raison, request.clickId(), advertiserId, campaignId,
