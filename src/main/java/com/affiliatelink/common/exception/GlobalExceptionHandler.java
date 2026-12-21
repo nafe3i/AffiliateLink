@@ -205,7 +205,7 @@ public class GlobalExceptionHandler {
                         )
                 );
 
-        log.warn(
+        log.info(
                 "HTTP request rejected status=400 error=VALIDATION_ERROR invalidFields={}",
                 errors.keySet()
         );
@@ -290,7 +290,7 @@ public class GlobalExceptionHandler {
 
         } else {
 
-            log.warn(
+            log.info(
                     "HTTP request rejected status={} error=HTTP_ERROR",
                     status.value()
             );
@@ -345,7 +345,7 @@ public class GlobalExceptionHandler {
 
             } else {
 
-                log.warn(
+                log.info(
                         "HTTP request rejected status={} exceptionType={}",
                         status.value(),
                         exception.getClass().getSimpleName()
@@ -390,13 +390,18 @@ public class GlobalExceptionHandler {
     // REPONSE POUR LES REFUS METIER
     // =====================================
 
+    // Brief 3 : les refus 4xx sont journalisés en INFO (avant : WARN). Une requête invalide
+    // ou refusée vient du CLIENT, le serveur fonctionne normalement : en WARN, elles noieraient
+    // les vrais signaux (alert fatigue). Les refus qui comptent pour la sécurité ou le métier
+    // sont journalisés AVEC leur contexte là où la décision est prise (services, filtres),
+    // ce handler ne connaît que le code d'erreur.
     private ResponseEntity<ProblemDetail> rejected(
             String error,
             String message,
             HttpStatus status
     ) {
 
-        log.warn(
+        log.info(
                 "HTTP request rejected status={} error={}",
                 status.value(),
                 error
@@ -411,7 +416,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleRateLimitExceeded(
             RateLimitExceededException exception
     ) {
-        log.warn(
+        log.info(
                 "HTTP request rejected status=429 error={}",
                 exception.getErrorCode()
         );

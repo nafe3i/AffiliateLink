@@ -12,9 +12,11 @@ import com.affiliatelink.security.service.RefreshTokenService.ConsumedRefreshTok
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,8 +55,18 @@ public class AuthServiceImpl implements AuthService {
         // 1. Jeton "non authentifié" : juste les identifiants reçus, à vérifier.
         // 2. ProviderManager -> DaoAuthenticationProvider -> ProfileUserDetailsService + BCrypt
         //    -> lève une AuthenticationException en cas d'échec.
-        Authentication authentication = authenticationManager.authenticate(
-                UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()));
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()));
+        } catch (AuthenticationException e) {
+            // Brief 3 (OWASP A09) : un échec de connexion doit laisser une trace.
+            // L'e-mail n'est PAS écrit (donnée personnelle, loi 09-08) : seulement la raison.
+            // INFO et non WARN : un mot de passe mal tapé est normal ; une attaque par force brute
+            // se voit par le NOMBRE d'échecs, ce sera le rôle d'une métrique, pas d'une ligne de log.
+            log.info("Login failed reason={}", loginFailureReason(e));
+            throw e;   // relancée : le handler répond toujours 401 ou 403, comme avant
+        }
 
         // 3. Le principal ne contient que l'e-mail : on relit l'id et le rôle via l'API du module profile.
         ProfileCredentials credentials = profileAuthenticationApi
@@ -115,5 +127,16 @@ public class AuthServiceImpl implements AuthService {
 
     private LoginResponseDTO response(String accessToken, String refreshToken) {
         return new LoginResponseDTO(accessToken, refreshToken, TOKEN_TYPE, jwtService.accessTokenTtl().toSeconds());
+    }
+
+    // Liste fermée de raisons : lisible dans les logs, et réutilisable plus tard comme tag de métrique.
+    private static String loginFailureReason(AuthenticationException e) {
+        if (e instanceof BadCredentialsException) {
+            return "BAD_CREDENTIALS";   // e-mail inconnu OU mauvais mot de passe (volontairement indistincts)
+        }
+        if (e instanceof DisabledException) {
+            return "ACCOUNT_DISABLED";  // bon mot de passe, compte PENDING ou SUSPENDED
+        }
+        return "OTHER";
     }
 }

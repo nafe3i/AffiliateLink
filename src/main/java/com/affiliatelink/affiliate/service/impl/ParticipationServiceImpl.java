@@ -9,6 +9,8 @@ import com.affiliatelink.common.exception.affiliate.ParticipationAlreadyExistsEx
 import com.affiliatelink.offre.OfferApi;
 import com.affiliatelink.profile.ProfileApi;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +19,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class ParticipationServiceImpl implements ParticipationService {
+
+    private static final Logger log = LoggerFactory.getLogger(ParticipationServiceImpl.class);
 
     // Une collision de code est astronomiquement improbable :
     // 5 échecs de suite signalent une anomalie, pas une malchance.
@@ -47,6 +51,11 @@ public class ParticipationServiceImpl implements ParticipationService {
         Participation saved = participationRepository.save(
                 new Participation(publisherId, campaignId, affiliateCode)
         );
+
+        // Brief 3 : un publisher qui rejoint une campagne est un moment clé (son lien existe désormais).
+        // Le code d'affiliation n'est pas écrit : il est public de toute façon, mais l'id suffit à le retrouver.
+        log.info("Participation created participationId={} campaignId={} publisherId={}",
+                saved.getId(), campaignId, publisherId);
 
         return participationMapper.toResponse(saved);
     }
