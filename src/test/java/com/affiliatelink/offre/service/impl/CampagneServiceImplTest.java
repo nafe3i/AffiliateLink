@@ -60,6 +60,8 @@ class CampagneServiceImplTest {
     private CampagneMapper campagneMapper;
     @Mock
     private org.springframework.context.ApplicationEventPublisher eventPublisher;
+    @Mock
+    private com.affiliatelink.offre.observability.OffreMetrics metrics;
 
     @InjectMocks
     private CampagneServiceImpl campagneService;

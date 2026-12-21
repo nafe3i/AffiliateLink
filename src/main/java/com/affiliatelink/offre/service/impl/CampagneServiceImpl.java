@@ -14,6 +14,8 @@ import com.affiliatelink.offre.entity.Campagne;
 import com.affiliatelink.offre.entity.Offre;
 import com.affiliatelink.offre.entity.enums.CampagneStatus;
 import com.affiliatelink.offre.mapper.CampagneMapper;
+import com.affiliatelink.offre.observability.CausePause;
+import com.affiliatelink.offre.observability.OffreMetrics;
 import com.affiliatelink.offre.repository.CampagneRepository;
 import com.affiliatelink.offre.repository.OffreRepository;
 import com.affiliatelink.profile.ProfileApi;
@@ -43,15 +45,18 @@ public class CampagneServiceImpl implements CampagneService, OfferApi {
     private final OffreRepository offreRepository;
     private final ProfileApi profileApi;
     private final ApplicationEventPublisher eventPublisher;
+    private final OffreMetrics metrics;
 
     public CampagneServiceImpl(
             CampagneRepository campagneRepository,
             OffreRepository offreRepository,
             ProfileApi profileApi,
             CampagneMapper campagneMapper,
-            ApplicationEventPublisher eventPublisher
+            ApplicationEventPublisher eventPublisher,
+            OffreMetrics metrics
     ) {
         this.eventPublisher = eventPublisher;
+        this.metrics = metrics;
         this.campagneRepository = campagneRepository;
         this.offreRepository = offreRepository;
         this.profileApi = profileApi;
@@ -360,6 +365,8 @@ public class CampagneServiceImpl implements CampagneService, OfferApi {
                     advertiserId,
                     idsConfirmes.size()
             );
+            // US5 : compté APRÈS le commit (on est dans logAfterCommit), une fois par campagne.
+            metrics.campagnesMisesEnPause(CausePause.ADVERTISER_SUSPENDU, idsConfirmes.size());
 
             for (Long campagneId : idsConfirmes) {
 
@@ -419,11 +426,15 @@ public class CampagneServiceImpl implements CampagneService, OfferApi {
         campagne.mettreEnPause();
         eventPublisher.publishEvent(new CampaignDeactivated(campagneId));
 
-        logAfterCommit(() -> log.info(
-                "Campaign paused following budget exhaustion campaignId={} offerId={}",
-                campagneId,
-                offreId
-        ));
+        logAfterCommit(() -> {
+            log.info(
+                    "Campaign paused following budget exhaustion campaignId={} offerId={}",
+                    campagneId,
+                    offreId
+            );
+            // US5 : compté APRÈS le commit, comme le log : une pause annulée ne compte pas.
+            metrics.campagnesMisesEnPause(CausePause.BUDGET_EPUISE, 1);
+        });
     }
 
     // =====================================

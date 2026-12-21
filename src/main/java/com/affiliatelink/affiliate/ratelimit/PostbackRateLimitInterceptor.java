@@ -1,5 +1,6 @@
 package com.affiliatelink.affiliate.ratelimit;
 
+import com.affiliatelink.affiliate.observability.AffiliateMetrics;
 import com.affiliatelink.common.exception.affiliate.RateLimitExceededException;
 import com.affiliatelink.security.AccessTokenClaims;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,6 +31,7 @@ public class PostbackRateLimitInterceptor implements HandlerInterceptor {
     private static final Logger log = LoggerFactory.getLogger(PostbackRateLimitInterceptor.class);
 
     private final PostbackRateLimiter rateLimiter;
+    private final AffiliateMetrics metrics;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
@@ -45,6 +47,8 @@ public class PostbackRateLimitInterceptor implements HandlerInterceptor {
         if (retryAfterSeconds > 0) {
             log.warn("Postback rate limit exceeded advertiserId={} retryAfter={}s",
                     caller.profileId(), retryAfterSeconds);
+            // US5 : sans tag advertiserId (cardinalité) ; QUI dépasse est dans le log ci-dessus.
+            metrics.postbackLimite();
             throw new RateLimitExceededException(retryAfterSeconds);
         }
         return true;

@@ -118,6 +118,17 @@ class ActuatorIT extends AbstractPostgresIT {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.name").value("jvm.memory.used"));
         }
+
+        @Test
+        void theSixBusinessMetricsShouldBePublishedFromStartup() throws Exception {
+            // US5 : créées au démarrage (à zéro), donc visibles avant le premier événement.
+            for (String name : new String[]{"affiliate.clics", "affiliate.postbacks", "affiliate.postbacks.limites",
+                    "affiliate.commissions", "affiliate.commissions.decisions", "affiliate.campagnes.pauses"}) {
+                mockMvc.perform(get("/actuator/metrics/" + name).header(HttpHeaders.AUTHORIZATION, bearer(ProfileRole.ADMIN)))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.name").value(name));
+            }
+        }
     }
 
     @Nested
