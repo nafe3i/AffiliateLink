@@ -11,6 +11,8 @@ import com.affiliatelink.affiliate.entity.Conversion;
 import com.affiliatelink.affiliate.entity.Participation;
 import com.affiliatelink.affiliate.entity.enums.ConversionType;
 import com.affiliatelink.affiliate.mapper.CommissionMapper;
+import com.affiliatelink.affiliate.observability.PostbackRaison;
+import com.affiliatelink.affiliate.observability.PostbackResultat;
 import com.affiliatelink.affiliate.mapper.ConversionMapper;
 import com.affiliatelink.affiliate.repository.AffiliateClickRepository;
 import com.affiliatelink.affiliate.repository.ConversionRepository;
@@ -18,6 +20,7 @@ import com.affiliatelink.affiliate.repository.ParticipationRepository;
 import com.affiliatelink.affiliate.service.CommissionService;
 import com.affiliatelink.affiliate.service.PostbackService;
 import com.affiliatelink.common.exception.affiliate.AttributionWindowExpiredException;
+import com.affiliatelink.common.exception.affiliate.BudgetExhaustedException;
 import com.affiliatelink.common.exception.affiliate.ClickNotFoundException;
 import com.affiliatelink.common.exception.affiliate.ConversionTypeMismatchException;
 import com.affiliatelink.common.exception.affiliate.OrderAlreadyDeclaredException;
@@ -103,39 +106,52 @@ public class PostbackServiceImpl implements PostbackService {
                 conversionRepository.findByAdvertiserIdAndOrderNumber(advertiserId, orderNumber);
         if (existing.isPresent() && lockedClick.isPresent()
                 && isSameDeclaration(existing.get(), lockedClick.get(), request)) {
+            logDecision(PostbackResultat.DOUBLON, PostbackRaison.AUCUNE, advertiserId, request,
+                    existing.get().getCampaignId());
             Optional<Commission> commission = commissionService.findForConversion(existing.get().getId());
             return new PostbackResult(toResponse(existing.get(), commission), false);
         }
 
         // 3. Le clic existe-t-il ?
-        AffiliateClick click = lockedClick.orElseThrow(
-                () -> new ClickNotFoundException("Clic introuvable"));
+        if (lockedClick.isEmpty()) {
+            logDecision(PostbackResultat.REFUSE, PostbackRaison.CLIC_INCONNU, advertiserId, request, null);
+            throw new ClickNotFoundException("Clic introuvable");
+        }
+        AffiliateClick click = lockedClick.get();
 
         // 4. La campagne du clic appartient-elle à la marque qui déclare ? (anti-IDOR)
+        //    WARN et non INFO : ce n'est pas une erreur de saisie, c'est une marque qui tente
+        //    de déclarer sur le clic d'une autre. La sécurité doit pouvoir le repérer.
         CampaignInfo campaign = offerApi.getCampaign(click.getCampaignId());
         if (!advertiserId.equals(campaign.advertiserId())) {
-            log.warn("Ownership check failed campaignId={} callerId={}", campaign.id(), advertiserId);
+            logDecision(PostbackResultat.REFUSE, PostbackRaison.AUTRE_MARQUE, advertiserId, request, campaign.id());
             throw new AccessDeniedException("Not the owner of this campaign");
         }
 
         // 5. Le clic est-il dans la fenêtre d'attribution ?
         Instant now = Instant.now(clock);
         if (click.getCreatedAt().plus(attributionWindow).isBefore(now)) {
+            logDecision(PostbackResultat.REFUSE, PostbackRaison.FENETRE_DEPASSEE, advertiserId, request, campaign.id());
             throw new AttributionWindowExpiredException("Le clic a dépassé la fenêtre d'attribution");
         }
 
         // 6. Ce que la marque déclare est-il ce que la campagne rémunère ?
         if (!matchesPayoutModel(request.type(), campaign.payoutModel())) {
+            logDecision(PostbackResultat.REFUSE, PostbackRaison.TYPE_INCOMPATIBLE, advertiserId, request, campaign.id());
             throw new ConversionTypeMismatchException(
                     "Le type déclaré ne correspond pas au modèle de rémunération de la campagne");
         }
         if (CPA_PERCENT.equals(campaign.payoutModel()) && request.saleAmount() == null) {
+            logDecision(PostbackResultat.REFUSE, PostbackRaison.TYPE_INCOMPATIBLE, advertiserId, request, campaign.id());
             throw new SaleAmountRequiredException(
                     "Le montant de la vente est obligatoire pour une campagne au pourcentage");
         }
 
         // 7. Numéro déjà utilisé pour une AUTRE déclaration (autre clic, type ou montant).
+        //    Classé "doublon" : le brief n'a pas de raison dédiée, et c'est bien un numéro
+        //    de commande déjà connu (la réponse 409 dit au client que les données diffèrent).
         if (existing.isPresent()) {
+            logDecision(PostbackResultat.DOUBLON, PostbackRaison.AUCUNE, advertiserId, request, campaign.id());
             throw new OrderAlreadyDeclaredException(
                     "Ce numéro de commande a déjà été déclaré avec d'autres informations");
         }
@@ -145,18 +161,61 @@ public class PostbackServiceImpl implements PostbackService {
                 click.getId(), click.getCampaignId(), advertiserId, orderNumber,
                 request.type(), request.saleAmount(), now));
 
-        log.debug("Conversion registered conversionId={} campaignId={} type={}",
-                saved.getId(), saved.getCampaignId(), saved.getType());
-
         // 9. US4 : la commission du publisher, prélevée sur le budget sous verrou.
         //    Budget insuffisant : 409, et la conversion est annulée avec la transaction.
         Long publisherId = participationRepository.findById(click.getParticipationId())
                 .map(Participation::getPublisherId)
                 .orElseThrow(() -> new IllegalStateException(
                         "Participation absente pour le clic " + click.getId()));
-        Optional<Commission> commission = commissionService.createForConversion(saved, publisherId, campaign);
+        Optional<Commission> commission;
+        try {
+            commission = commissionService.createForConversion(saved, publisherId, campaign);
+        } catch (BudgetExhaustedException e) {
+            // On journalise puis on RELANCE : le handler construit toujours la réponse 409,
+            // et la transaction annule toujours la conversion. Le log ajoute seulement le contexte.
+            logDecision(PostbackResultat.REFUSE, PostbackRaison.BUDGET_EPUISE, advertiserId, request, campaign.id());
+            throw e;
+        }
+
+        // Journalisé à la fin, quand tout a réussi : un "accepte" écrit avant l'étape 9
+        // mentirait si le budget refusait ensuite la commission.
+        log.info("Postback accepted resultat={} raison={} conversionId={} clickId={} advertiserId={} campaignId={} orderNumber={} type={}",
+                PostbackResultat.ACCEPTE.value(), PostbackRaison.AUCUNE, saved.getId(), request.clickId(),
+                advertiserId, campaign.id(), sanitize(orderNumber), saved.getType());
 
         return new PostbackResult(toResponse(saved, commission), true);
+    }
+
+    /**
+     * Une ligne de log par décision non acceptée : c'est ce que lit le support quand une marque
+     * demande « pourquoi ma vente n'apparaît pas ? ».
+     *
+     * <p>Écrit ICI et non dans GlobalExceptionHandler : seul le service connaît le clic,
+     * la campagne et le numéro de commande au moment de la décision ("log where you have the context").
+     * Aucune donnée personnelle : des identifiants techniques et le numéro de commande de la marque.</p>
+     *
+     * @param campaignId null quand le clic est inconnu (on ne connaît pas encore la campagne)
+     */
+    private void logDecision(PostbackResultat resultat, PostbackRaison raison, Long advertiserId,
+                             PostbackRequest request, Long campaignId) {
+        String format = "Postback {} resultat={} raison={} clickId={} advertiserId={} campaignId={} orderNumber={} type={}";
+        Object[] args = {resultat == PostbackResultat.DOUBLON ? "duplicate" : "refused",
+                resultat.value(), raison, request.clickId(), advertiserId, campaignId,
+                sanitize(request.orderNumber()), request.type()};
+        if (raison == PostbackRaison.AUTRE_MARQUE) {
+            log.warn(format, args);
+        } else {
+            log.info(format, args);
+        }
+    }
+
+    /**
+     * Le numéro de commande est un texte libre envoyé par la marque. S'il contenait un retour à la
+     * ligne, il pourrait fabriquer une fausse ligne de log (injection de logs, CWE-117).
+     * On remplace donc les retours à la ligne avant de l'écrire.
+     */
+    private static String sanitize(String value) {
+        return value == null ? null : value.replaceAll("[\\r\\n]", "_");
     }
 
     // US5 : la réponse porte la commission, pour que la marque puisse la valider ou la refuser.

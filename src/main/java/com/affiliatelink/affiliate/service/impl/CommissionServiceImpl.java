@@ -96,7 +96,9 @@ public class CommissionServiceImpl implements CommissionService {
     public Optional<Commission> createForConversion(Conversion conversion, Long publisherId, CampaignInfo campaign) {
         BigDecimal amount = commissionAmount(campaign, conversion.getSaleAmount());
         if (amount.signum() <= 0) {
-            log.debug("Commission rounded to zero, none created conversionId={}", conversion.getId());
+            // INFO (brief 3) : une vente acceptée SANS commission surprend la marque et le publisher,
+            // le support doit pouvoir l'expliquer.
+            log.info("Commission rounded to zero, none created conversionId={}", conversion.getId());
             return Optional.empty();
         }
 
@@ -108,8 +110,11 @@ public class CommissionServiceImpl implements CommissionService {
 
         Commission saved = commissionRepository.save(
                 Commission.forConversion(conversion, publisherId, amount, now));
-        log.debug("Commission created commissionId={} campaignId={} amount={}",
-                saved.getId(), saved.getCampaignId(), saved.getAmount());
+        // INFO (brief 3) : de l'argent est réservé pour un publisher, événement métier à garder en prod.
+        // (createForClick reste en DEBUG : en CPC il y a une commission par clic, le volume serait énorme ;
+        // leur nombre sera suivi par la métrique affiliate.commissions, US5.)
+        log.info("Commission created commissionId={} conversionId={} campaignId={} amount={}",
+                saved.getId(), conversion.getId(), saved.getCampaignId(), saved.getAmount());
         return Optional.of(saved);
     }
 
@@ -128,7 +133,9 @@ public class CommissionServiceImpl implements CommissionService {
 
         commission.validate(Instant.now(clock));   // 409 si déjà décidée
 
-        log.debug("Commission validated commissionId={} campaignId={}", commissionId, commission.getCampaignId());
+        // INFO (brief 3) : décision de la marque qui rend la commission payable.
+        log.info("Commission validated commissionId={} campaignId={} advertiserId={}",
+                commissionId, commission.getCampaignId(), advertiserId);
         return commissionMapper.toResponse(commission);
     }
 
@@ -147,8 +154,10 @@ public class CommissionServiceImpl implements CommissionService {
                         "Budget absent pour la campagne " + commission.getCampaignId()));
         budget.release(commission.getAmount(), smallestCommission(campaign));
 
-        log.debug("Commission rejected commissionId={} campaignId={} released={}",
-                commissionId, commission.getCampaignId(), commission.getAmount());
+        // INFO (brief 3). Le motif ("reason") n'est PAS écrit : c'est un texte libre de la marque,
+        // il peut contenir des données personnelles (nom d'un client, e-mail...).
+        log.info("Commission rejected commissionId={} campaignId={} advertiserId={} released={}",
+                commissionId, commission.getCampaignId(), advertiserId, commission.getAmount());
         return commissionMapper.toResponse(commission);
     }
 
