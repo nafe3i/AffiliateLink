@@ -175,6 +175,13 @@
             <version>${jjwt.version}</version>
             <scope>runtime</scope>
         </dependency>
+
+        <!-- Brief 3, US4 : endpoints de supervision (/actuator/health, /info, /metrics).
+             Apporte aussi Micrometer (MeterRegistry), base des métriques de l'US5. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
     </dependencies>
 
     <dependencyManagement>
@@ -194,6 +201,16 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <!-- Brief 3, US4 : genere META-INF/build-info.properties (version, date de build)
+                         a partir de ce pom. /actuator/info l'affiche : la version deployee
+                         ne peut ni etre oubliee ni fausse, elle vient de la meme source que le JAR. -->
+                    <execution>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

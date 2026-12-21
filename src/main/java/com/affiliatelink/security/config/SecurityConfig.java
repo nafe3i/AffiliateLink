@@ -116,6 +116,16 @@ public class SecurityConfig {
                         .hasRole(ADVERTISER)
                         .requestMatchers(HttpMethod.GET, "/api/dashboard/commissions").hasAnyRole(PUBLISHER, ADVERTISER)
 
+                        // --- Supervision (brief 3, US4) ---
+                        // Sondes lues par Kubernetes / le load balancer, qui n'ont pas de JWT.
+                        // Sans token : {"status":"UP"} seulement (show-details=when-authorized).
+                        // "/**" couvre aussi /actuator/health lui-même (zéro segment ou plus).
+                        // GET seulement : la lecture, jamais une action (loggers, shutdown...).
+                        .requestMatchers(HttpMethod.GET, "/actuator/health/**", "/actuator/info").permitAll()
+                        // Métriques (US4/US5) : chiffres internes du business -> admin uniquement.
+                        .requestMatchers(HttpMethod.GET, "/actuator/metrics", "/actuator/metrics/**").hasRole(ADMIN)
+                        // Tout autre /actuator/** (env, heapdump...) tombe dans le refus ci-dessous.
+
                         // Refus par défaut : une route oubliée ici est fermée, pas ouverte.
                         .anyRequest().denyAll())
                 .build();
