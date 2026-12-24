@@ -47,7 +47,7 @@ Copier `.env.example` vers `.env`, qui n'est **jamais commité** et que Spring l
 ### Démarrage
 
 ```powershell
-docker compose up -d
+docker compose -f compose.dev.yaml up -d
 ```
 
 ```powershell
