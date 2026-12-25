@@ -1,0 +1,19 @@
+# Service systemd "utilisateur" : tourne avec un compte dédié, sans root.
+# Emplacement : ~/.config/systemd/user/affiliatelink.service
+# Activation  : systemctl --user daemon-reload && systemctl --user enable --now affiliatelink
+# Le compte doit avoir "linger" (loginctl enable-linger) pour démarrer sans connexion.
+[Unit]
+Description=AffiliateLink
+
+[Service]
+WorkingDirectory=%h/affiliatelink
+# Secrets hors du dépôt, fichier en chmod 600.
+EnvironmentFile=%h/affiliatelink/.env
+ExecStart=/usr/bin/java -jar app.jar
+Restart=always
+RestartSec=5
+# 143 = arrêt normal de Java après SIGTERM, pas une erreur.
+SuccessExitStatus=143
+
+[Install]
+WantedBy=default.target
