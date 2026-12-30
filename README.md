@@ -16,7 +16,8 @@ Ce document explique comment lancer et utiliser l'API, et surtout **pourquoi** l
 8. [Diagramme de classes](#8-diagramme-de-classes)
 9. [Limites connues](#9-limites-connues)
 10. [Tests](#10-tests)
-11. [Sources](#11-sources)
+11. [Déploiement](#11-déploiement)
+12. [Sources](#12-sources)
 
 ---
 
@@ -47,7 +48,7 @@ Copier `.env.example` vers `.env`, qui n'est **jamais commité** et que Spring l
 ### Démarrage
 
 ```powershell
-docker compose up -d
+docker compose -f compose.dev.yaml up -d
 ```
 
 ```powershell
@@ -445,7 +446,96 @@ Les modules ne partagent pas d'entités : `offre` et `security` référencent un
 - `AffiliateLinkEndToEndIT` : les parcours complets, dont le contrôle de propriété entre deux advertisers.
 - `ModularityTest` : les frontières entre modules.
 
-## 11. Sources
+## 11. Déploiement
+
+Production : **https://amine.173-212-238-44.sslip.io** (état : [`/actuator/health`](https://amine.173-212-238-44.sslip.io/actuator/health))
+
+### 11.1 Architecture
+
+```mermaid
+flowchart LR
+    V[Visiteur] -->|HTTPS 443| P[Reverse proxy]
+    subgraph VPS Ubuntu 24.04
+        P -->|127.0.0.1:8101| A[app<br/>Spring Boot]
+        subgraph Réseau Docker backend
+            A -->|db:5432| D[(db<br/>PostgreSQL 17)]
+        end
+        D --- S[/volume db_data/]
+    end
+    J[Jenkins] -->|push| H[Docker Hub]
+    H -->|pull| A
+    J -->|SSH par clé| A
+```
+
+| Choix | Raison |
+|---|---|
+| Seul le reverse proxy est exposé (80, 443) | l'application n'écoute que sur `127.0.0.1` et la base n'a aucun port publié |
+| `SERVER_FORWARD_HEADERS_STRATEGY=native` | derrière un proxy, l'application doit lire l'IP réelle du visiteur : un clic n'est facturable qu'une fois par IP |
+| Données dans le volume `db_data` | les clics et les commissions survivent à `docker compose down` |
+| Image multi-stage, JRE, utilisateur `spring` | ni code source, ni Maven, ni root en production |
+| Docker rootless, un compte Linux par application | un conteneur compromis n'obtient pas les droits root du serveur |
+
+### 11.2 Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `Dockerfile`, `.dockerignore` | construire l'image |
+| `compose.yaml` | production : application et base |
+| `compose.dev.yaml` | développement : base et Grafana |
+| `deploy/deploy.sh` | changer de version, avec retour arrière automatique |
+| `deploy/affiliatelink.service` | lancement sans Docker, avec systemd |
+| `Jenkinsfile` | pipeline |
+
+### 11.3 Lancer la production
+
+Sur le serveur, dans un dossier qui contient `compose.yaml`, `deploy.sh` et `.env` (`chmod 600 .env`) :
+
+```bash
+docker compose pull
+docker compose up -d --no-build --wait
+docker compose ps
+```
+
+`docker compose down` arrête tout et garde les données. `docker compose down -v` **supprime aussi la base**.
+
+### 11.4 Variables d'environnement
+
+`.env.example` liste les noms, sans valeur. Compose refuse de démarrer si une variable obligatoire manque.
+
+| Variable | Obligatoire | Rôle |
+|---|---|---|
+| `POSTGRES_PASSWORD` | oui | mot de passe de la base |
+| `JWT_SECRET` | oui | signature des JWT |
+| `IP_HASH_SECRET` | oui | hachage des IP des clics |
+| `APP_IMAGE`, `APP_TAG` | en production | image et version déployées ; `APP_TAG` est modifiée par `deploy.sh` |
+| `APP_PORT` | non (8080) | port local lu par le reverse proxy |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | non | administrateur créé au démarrage |
+| `POSTGRES_DB`, `POSTGRES_USER` | non (`affiliatelink`) | base et utilisateur |
+
+### 11.5 Pipeline
+
+| Étape | Branches | Rôle |
+|---|---|---|
+| Build | toutes | compiler, prendre le commit comme version |
+| Tests | toutes | tests unitaires et d'intégration, rapport JUnit et couverture JaCoCo |
+| Image | toutes | construire l'image Docker |
+| Publication | `main` | envoyer l'image sur Docker Hub |
+| Déploiement | `main` | exécuter `deploy.sh` sur le serveur en SSH |
+| Test de fumée | `main` | appeler `/actuator/health` en HTTPS |
+
+Un test qui échoue arrête le pipeline : rien n'est publié ni déployé. Les identifiants `registre` (Docker Hub) et `vps-ssh` (clé SSH) sont stockés dans Jenkins et masqués dans les logs.
+
+### 11.6 Retour arrière
+
+`deploy.sh` attend que la nouvelle version soit `healthy`. Sinon, il remet la précédente et le pipeline échoue. Pour revenir à la main à une version publiée :
+
+```bash
+bash deploy.sh 33eff5f
+```
+
+Le retour arrière ne défait pas les migrations Flyway : une migration doit donc rester compatible avec la version précédente de l'application.
+
+## 12. Sources
 
 - Spring Security Reference 7.x : *Architecture*, *Authorize HttpServletRequests*, *Handling Exceptions* (`ExceptionTranslationFilter`), *Password Storage*, *CSRF*.
 - JJWT : https://github.com/jwtk/jjwt

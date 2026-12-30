@@ -1,0 +1,22 @@
+# Ce que Docker ne doit JAMAIS copier dans l'image.
+
+# Secrets
+.env
+.env.*
+*.pem
+
+# Historique et outils : inutiles, et ils cassent le cache
+.git
+.gitignore
+.idea
+.vscode
+
+# Fichiers produits en local
+target
+logs
+config
+
+# Documentation et supervision de dev
+*.md
+observability
+systeme_apprentissage_affiliatelink
